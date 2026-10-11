@@ -13,8 +13,7 @@ import {
 } from "./lib/fallback-data";
 import { getCities, getListings, getTransport, getInterestGroups } from "./lib/data";
 
-// TODO: replace with your real InternNest Discord invite link.
-const DISCORD_INVITE = "https://discord.gg/your-invite-code";
+const DISCORD_INVITE = "https://discord.gg/PF74Mzh9A";
 
 // Sub-components use CSS vars (var(--*)) for all neutral colors.
 // Variables are injected by the main component's <style> block and cascade through the DOM.

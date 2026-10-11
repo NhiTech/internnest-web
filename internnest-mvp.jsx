@@ -59,6 +59,16 @@ const ScoreBar = ({ label, value, max = 10, color }) => (
   </div>
 );
 
+// Landing.com city slugs — affiliate deep links, not scraped data.
+// TODO: append our referral/affiliate code once we're signed up as a Landing partner.
+const LANDING_SLUGS = {
+  sf: "san-francisco-ca", ny: "new-york-ny", bos: "boston-ma", chi: "chicago-il",
+  atl: "atlanta-ga", sea: "seattle-wa", la: "los-angeles-ca", dc: "washington-dc",
+  nyc: "new-york-ny",
+};
+const landingUrl = (cityId) =>
+  `https://www.hellolanding.com/s/${LANDING_SLUGS[cityId] || "san-francisco-ca"}/apartments/furnished`;
+
 const NeighborhoodCard = ({ n, rank, isTop }) => (
   <div style={{
     background: isTop ? `linear-gradient(135deg, ${n.color}12, ${n.color}04)` : "rgba(255,255,255,0.025)",
@@ -359,7 +369,7 @@ export default function InternNestMVP() {
                 {[
                   { step: "01", title: "Tell us about your internship", desc: "City, dates, company, budget, and what matters most to you.", icon: "📝" },
                   { step: "02", title: "Get matched to neighborhoods", desc: "We rank neighborhoods by commute, cost, safety, and vibe — personalized for you.", icon: "🗺️" },
-                  { step: "03", title: "Join your intern community", desc: "We'll add you to a Slack/GroupMe with other interns in your city.", icon: "💬" },
+                  { step: "03", title: "Join your intern community", desc: "We'll add you to our Discord with other interns in your city.", icon: "💬" },
                 ].map((item, i) => (
                   <div key={i} style={{
                     background: "rgba(255,255,255,0.03)", borderRadius: 20, padding: 26,
@@ -584,6 +594,24 @@ export default function InternNestMVP() {
               ))}
             </div>
 
+            {/* Verified short-term housing CTA (Landing.com referral) */}
+            <a href={landingUrl(formData.city)} target="_blank" rel="noreferrer" style={{
+              display: "block", textDecoration: "none", marginTop: 20,
+              padding: "20px 24px", borderRadius: 18,
+              background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)",
+            }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 700, color: "#fff", fontFamily: "var(--font-body)" }}>
+                    🏢 Need a place faster? Search verified furnished apartments
+                  </div>
+                  <div style={{ fontSize: 13, color: "rgba(255,255,255,0.45)", marginTop: 4, fontFamily: "var(--font-body)" }}>
+                    Flexible month-to-month leases in {cityData.city} via Landing →
+                  </div>
+                </div>
+              </div>
+            </a>
+
             {/* Community CTA */}
             {formData.wantCommunity && (
               <div style={{
@@ -599,14 +627,15 @@ export default function InternNestMVP() {
                 <div style={{ fontSize: 14, color: "rgba(255,255,255,0.5)", marginBottom: 20, fontFamily: "var(--font-body)", maxWidth: 400, margin: "0 auto 20px" }}>
                   Connect with other interns arriving in {cityData.city}. Share tips, find roommates, plan events.
                 </div>
-                <button style={{
+                <a href="https://discord.gg/PF74Mzh9A" target="_blank" rel="noreferrer" style={{
+                  display: "inline-block", textDecoration: "none",
                   padding: "14px 36px", borderRadius: 100, border: "none",
                   background: accentColor, color: "#fff", fontSize: 15, fontWeight: 700,
                   cursor: "pointer", fontFamily: "var(--font-body)",
                   boxShadow: `0 4px 24px ${accentColor}40`,
                 }}>
-                  Join Slack Community →
-                </button>
+                  Join Discord Community →
+                </a>
               </div>
             )}
 
