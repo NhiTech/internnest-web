@@ -33,6 +33,8 @@ iPhone app (Capacitor)                                       Supabase
 ```bash
 cd ios/VideoTourKit
 swift test                                   # 8 tests: the rules and thumbnail frame picking
+# With only the Command Line Tools (no Xcode), point Swift at the Swift Testing plugin:
+swift test -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing
 swift run tourcheck ~/path/to/video.mp4      # report + checks
 swift run tourcheck ~/path/to/video.mp4 --prepare /tmp/tour   # also writes the compressed MP4 and thumbnail
 ```
@@ -42,11 +44,8 @@ swift run tourcheck ~/path/to/video.mp4 --prepare /tmp/tour   # also writes the 
 1. Install **Xcode** from the App Store, then `sudo xcode-select -s /Applications/Xcode.app`.
 2. Run the 4th migration (`20261126_listing_tours.sql`) after the other three.
 3. `npm run ios` (builds the site, syncs it into the app, opens Xcode).
-4. In Xcode, one time:
-   - **File → Add Package Dependencies… → Add Local…** → choose `ios/VideoTourKit` → add the **VideoTourKit**
-     library to the **App** target.
-   - Make sure `VideoTourPlugin.swift` and `MainViewController.swift` are in the **App** target (select each file →
-     File inspector → Target Membership → App). If they don't show in the file list, drag them in from `ios/App/App`.
+4. Nothing to set up in Xcode: the project already includes `VideoTourPlugin.swift`, `MainViewController.swift` and the
+   local `VideoTourKit` package, and targets iOS 16 (what the package needs). Xcode resolves the package on first open.
 5. Pick an iPhone simulator, press ▶︎. Drag a video file onto the simulator window to add it to Photos (it saves it
    there), so you have one to pick.
 6. Sign in, post a listing, and tap **Choose a video** on the success screen.
