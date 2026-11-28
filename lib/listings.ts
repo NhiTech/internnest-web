@@ -1,0 +1,101 @@
+import { supabase } from "@/lib/supabase";
+
+// Listing details, photos, owners' listings and saved listings. Who may read and change what is enforced in Supabase
+// (see supabase/migrations/20261129_listing_details.sql and the earlier migrations).
+
+export type ListingRow = {
+  id: string; owner_id: string; city_id: string; title: string; neighborhood: string | null; type: string;
+  price: number; start_date: string | null; end_date: string | null; lease_type: string | null;
+  amenities: string[] | null; poster_type: string | null; status: string; verified: boolean;
+  verification_level: number; lat: number | null; lng: number | null; description: string | null;
+  photos: string[]; is_available: boolean; tour_video: string | null; tour_thumbnail: string | null;
+  created_at: string;
+};
+
+const PHOTO_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+export const MAX_PHOTOS = 10;
+export const MAX_PHOTO_BYTES = 8 * 1024 * 1024; // matches the bucket
+
+export function photoProblem(file: File): string | null {
+  if (!PHOTO_TYPES[file.type]) return `${file.name}: use JPG, PNG or WebP.`;
+  if (file.size > MAX_PHOTO_BYTES) return `${file.name}: photos must be 8 MB or smaller.`;
+  return null;
+}
+
+export function photoUrl(path: string): string {
+  return supabase ? supabase.storage.from("listing-photos").getPublicUrl(path).data.publicUrl : "";
+}
+
+/** Uploads photos into the owner's folder and saves them on the listing, in order. Returns how many were saved. */
+export async function uploadListingPhotos(listingId: string, files: File[]): Promise<number> {
+  if (!supabase || files.length === 0) return 0;
+  const { data: auth } = await supabase.auth.getUser();
+  const userId = auth.user?.id;
+  if (!userId) throw new Error("Please sign in.");
+  const bucket = supabase.storage.from("listing-photos");
+  const paths: string[] = [];
+  for (const file of files.slice(0, MAX_PHOTOS)) {
+    if (photoProblem(file)) continue;
+    const path = `${userId}/${listingId}/${crypto.randomUUID()}.${PHOTO_TYPES[file.type]}`;
+    const { error } = await bucket.upload(path, file, { contentType: file.type, upsert: false });
+    if (!error) paths.push(path);
+  }
+  if (paths.length === 0) return 0;
+  const { error } = await supabase.from("listings").update({ photos: paths }).eq("id", listingId);
+  if (error) { await bucket.remove(paths); throw new Error(error.message); }
+  return paths.length;
+}
+
+export async function getListing(id: string): Promise<ListingRow | null> {
+  if (!supabase) return null;
+  const { data } = await supabase.from("listings").select("*").eq("id", id).maybeSingle();
+  return (data as ListingRow) ?? null;
+}
+
+export async function myListings(): Promise<(ListingRow & { saves: number; conversations: number })[]> {
+  if (!supabase) return [];
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return [];
+  const [{ data: rows }, { data: stats }] = await Promise.all([
+    supabase.from("listings").select("*").eq("owner_id", auth.user.id).order("created_at", { ascending: false }),
+    supabase.rpc("my_listing_stats"),
+  ]);
+  const byId = new Map(((stats ?? []) as { listing_id: string; saves: number; conversations: number }[]).map((s) => [s.listing_id, s]));
+  return ((rows ?? []) as ListingRow[]).map((r) => ({ ...r, saves: byId.get(r.id)?.saves ?? 0, conversations: byId.get(r.id)?.conversations ?? 0 }));
+}
+
+export async function setAvailable(id: string, isAvailable: boolean): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase.from("listings").update({ is_available: isAvailable }).eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export async function removeListing(id: string): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase.from("listings").update({ status: "removed" }).eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+// Saved listings: in the account when signed in, otherwise in this browser.
+const LOCAL_KEY = "internnest-saved";
+
+export async function loadSaved(): Promise<(string | number)[]> {
+  let local: (string | number)[] = [];
+  try { local = JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]"); } catch {}
+  if (!supabase) return local;
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return local;
+  const { data } = await supabase.from("saved_listings").select("listing_id");
+  const remote = (data ?? []).map((r: { listing_id: string }) => r.listing_id);
+  // Keep sample listings (number ids) saved locally; real ones come from the account.
+  return Array.from(new Set([...remote, ...local.filter((id) => typeof id === "number")]));
+}
+
+export async function setSaved(id: string | number, saved: boolean, all: (string | number)[]): Promise<void> {
+  try { localStorage.setItem(LOCAL_KEY, JSON.stringify(all)); } catch {}
+  if (!supabase || typeof id !== "string") return;
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return;
+  if (saved) await supabase.from("saved_listings").upsert({ listing_id: id });
+  else await supabase.from("saved_listings").delete().eq("listing_id", id);
+}

@@ -12,6 +12,14 @@ import {
   FALLBACK_NEIGHBORHOODS as NEIGHBORHOODS,
 } from "./lib/fallback-data";
 import { getCities, getListings, getTransport, getInterestGroups } from "./lib/data";
+import { OFFICES, RADIUS_CHOICES_MILES } from "./lib/offices";
+import { estimateCommute, bestCommuteLabel, formatMiles, directionsUrl, geocode, milesBetween } from "./lib/geo";
+import { messageListingOwner, canMessageListing, QUICK_QUESTIONS } from "./lib/conversations";
+import { supabase } from "./lib/supabase";
+import { myAccountKind } from "./lib/profiles";
+import WaitlistForm from "./components/WaitlistForm";
+import { loadSaved, setSaved } from "./lib/listings";
+import { HeroPreview, HowItWorks, WhyInternNest, LandlordBand, SectionTitle } from "./components/LandingSections";
 
 const DISCORD_INVITE = "https://discord.gg/PF74Mzh9A";
 
@@ -205,13 +213,15 @@ const CityCard = ({ city, isSelected, onClick, index, sidebar }) => (
         {city.name}
       </div>
       <div style={{ fontSize: 12, opacity: 0.65, marginTop: 2, fontFamily: "'DM Sans', sans-serif" }}>
-        {city.listings} listings
+        {typeof city.listings === "number" ? `${city.listings} listings` : city.state}
       </div>
     </div>
   </div>
 );
 
-const ListingCard = ({ listing, cityColor, index, isHighlighted, onSelect, isSaved, onToggleSave, onNeighborhoodClick, onContact }) => {
+const ListingCard = ({ listing, cityColor, index, isHighlighted, onSelect, isSaved, onToggleSave, onNeighborhoodClick, onContact, office }) => {
+  // Built-in sample listings (numeric ids, no poster type) are examples, not verified places.
+  const isExample = typeof listing.id === "number" && listing.posterType === undefined;
   return (
   <div
     style={{
@@ -242,10 +252,13 @@ const ListingCard = ({ listing, cityColor, index, isHighlighted, onSelect, isSav
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
       <div style={{ display: "flex", gap: 14, alignItems: "center", flex: 1, minWidth: 0 }}>
         <div style={{
-          width: 52, height: 52, borderRadius: 14, background: `${cityColor}20`,
+          width: listing.photo ? 72 : 52, height: 52, borderRadius: 14, background: `${cityColor}20`, overflow: "hidden",
           display: "flex", alignItems: "center", justifyContent: "center", fontSize: 26, flexShrink: 0,
         }}>
-          {listing.img}
+          {listing.photo
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img src={listing.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: 14 }} />
+            : listing.img}
         </div>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 19, color: "var(--text)" }}>
@@ -258,9 +271,11 @@ const ListingCard = ({ listing, cityColor, index, isHighlighted, onSelect, isSav
             <span style={{ display: "inline-block", padding: "2px 10px", borderRadius: 100, background: `${cityColor}18`, color: cityColor, fontSize: 11, fontWeight: 700, fontFamily: "'DM Sans', sans-serif" }}>
               🗓️ Month-to-month
             </span>
-            <span style={{ display: "inline-block", padding: "2px 10px", borderRadius: 100, background: "rgba(255,255,255,0.06)", color: "var(--text-muted)", fontSize: 11, fontWeight: 700, fontFamily: "'DM Sans', sans-serif" }}>
-              {listing.posterType === "landlord" ? "🏠 Landlord" : "🎓 Intern sublet"}
-            </span>
+            {!isExample && (
+              <span style={{ display: "inline-block", padding: "2px 10px", borderRadius: 100, background: "rgba(255,255,255,0.06)", color: "var(--text-muted)", fontSize: 11, fontWeight: 700, fontFamily: "'DM Sans', sans-serif" }}>
+                {listing.posterType === "landlord" ? "🏠 Landlord" : "🎓 Intern sublet"}
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -298,6 +313,19 @@ const ListingCard = ({ listing, cityColor, index, isHighlighted, onSelect, isSav
       ))}
     </div>
 
+    {office && listing.commute && (
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 13, fontFamily: "'DM Sans', sans-serif" }}>
+        <span style={{ fontWeight: 700, color: "var(--text)" }}>🏢 {formatMiles(listing.commute.miles)} to {office.label}</span>
+        <span style={{ color: "var(--text-muted)" }}>{bestCommuteLabel(listing.commute)}</span>
+        <a href={directionsUrl(listing, office)} target="_blank" rel="noopener noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          style={{ color: cityColor, fontWeight: 600, textDecoration: "none" }}>Directions ↗</a>
+      </div>
+    )}
+    {office && !listing.commute && (
+      <div style={{ fontSize: 12, color: "var(--text-subtle)", fontFamily: "'DM Sans', sans-serif" }}>📍 No map location yet, so distance is unknown</div>
+    )}
+
     {listing.neighborhood && onNeighborhoodClick && (
       <button
         onClick={(e) => { e.stopPropagation(); onNeighborhoodClick(listing.neighborhood); }}
@@ -334,7 +362,15 @@ const ListingCard = ({ listing, cityColor, index, isHighlighted, onSelect, isSav
             @ {listing.posterCompany}
           </span>
         </div>
-        {listing.verified && (
+        {isExample && (
+          <span title="A sample to show how InternNest works. Real, verified listings are coming." style={{
+            padding: "2px 8px", borderRadius: 100, background: "rgba(255,255,255,0.08)",
+            color: "var(--text-muted)", fontSize: 11, fontWeight: 600,
+          }}>
+            Example listing
+          </span>
+        )}
+        {!isExample && listing.verified && (
           <span style={{
             padding: "2px 8px", borderRadius: 100, background: "#22c55e20",
             color: "#22c55e", fontSize: 11, fontWeight: 600,
@@ -354,6 +390,18 @@ const ListingCard = ({ listing, cityColor, index, isHighlighted, onSelect, isSav
         >
           Contact
         </button>
+        {typeof listing.id === "string" && (
+          <a href={`/listing?id=${listing.id}`} onClick={(e) => e.stopPropagation()}
+            style={{ padding: "8px 18px", borderRadius: 100, background: `${cityColor}20`, color: cityColor, fontSize: 13, fontWeight: 600, textDecoration: "none", fontFamily: "'DM Sans', sans-serif" }}>
+            Details →
+          </a>
+        )}
+        {listing.tourVideo && (
+          <a href={listing.tourVideo} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}
+            style={{ padding: "8px 16px", borderRadius: 100, background: cityColor, color: "#fff", fontSize: 13, fontWeight: 600, textDecoration: "none", fontFamily: "'DM Sans', sans-serif" }}>
+            ▶ Tour
+          </a>
+        )}
         {listing.link && (
           <a
             href={listing.link}
@@ -422,7 +470,7 @@ const TransportCard = ({ t, index, cityColor }) => (
   </div>
 );
 
-const GroupCard = ({ g, index, cityColor }) => (
+const GroupCard = ({ g, index, cityColor, joined, onJoin }) => (
   <div
     style={{
       background: "var(--surface)",
@@ -449,11 +497,23 @@ const GroupCard = ({ g, index, cityColor }) => (
       <div>
         <div style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 17, color: "var(--text)" }}>{g.name}</div>
         <div style={{ fontSize: 13, color: "var(--text-subtle)", fontFamily: "'DM Sans', sans-serif", marginTop: 2 }}>
-          {g.members} members · {g.category}
+          {g.example ? "Example group" : `${g.members} member${g.members === 1 ? "" : "s"}`} · {g.category}
         </div>
       </div>
     </div>
-    {g.link ? (
+    {g.id && !joined ? (
+      <button
+        onClick={(e) => { e.stopPropagation(); onJoin && onJoin(g); }}
+        style={{
+          padding: "7px 18px", borderRadius: 100, border: "none", background: cityColor, color: "#fff",
+          fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "'DM Sans', sans-serif",
+        }}
+      >
+        Join
+      </button>
+    ) : g.id && joined && !g.link ? (
+      <span style={{ fontSize: 13, fontWeight: 600, color: cityColor, fontFamily: "'DM Sans', sans-serif" }}>✓ Joined</span>
+    ) : g.link && (!g.id || joined) ? (
       <a
         href={g.link}
         target="_blank"
@@ -471,18 +531,7 @@ const GroupCard = ({ g, index, cityColor }) => (
         Join ↗
       </a>
     ) : (
-      <button
-        style={{
-          padding: "7px 18px", borderRadius: 100, border: "none",
-          background: `${cityColor}20`, color: cityColor, fontSize: 13,
-          fontWeight: 600, cursor: "pointer", fontFamily: "'DM Sans', sans-serif",
-          transition: "all 0.2s ease",
-        }}
-        onMouseEnter={(e) => { e.target.style.background = cityColor; e.target.style.color = "#fff"; }}
-        onMouseLeave={(e) => { e.target.style.background = `${cityColor}20`; e.target.style.color = cityColor; }}
-      >
-        Join
-      </button>
+      <span style={{ fontSize: 12, color: "var(--text-subtle)", fontFamily: "'DM Sans', sans-serif" }}>Sample</span>
     )}
   </div>
 );
@@ -530,6 +579,15 @@ export default function InternHub() {
   const [neighborhoodFilter, setNeighborhoodFilter] = useState("All");
   const [highlightedListingId, setHighlightedListingId] = useState(null);
   const [searchPin, setSearchPin] = useState(null);
+  const [office, setOffice] = useState(null);
+  const [officeQuery, setOfficeQuery] = useState("");
+  const [officeBusy, setOfficeBusy] = useState(false);
+  const [officeError, setOfficeError] = useState("");
+  const [radiusMiles, setRadiusMiles] = useState(5);
+  const [showOutside, setShowOutside] = useState(false);
+  const [heroQuery, setHeroQuery] = useState("");
+  const [heroBusy, setHeroBusy] = useState(false);
+  const [heroError, setHeroError] = useState("");
   const [darkMode, setDarkMode] = useState(true); // defaults to dark
   const [showAddListing, setShowAddListing] = useState(false);
   const [showComingSoon, setShowComingSoon] = useState(false);
@@ -537,9 +595,13 @@ export default function InternHub() {
   const [addForm, setAddForm] = useState({ title: "", type: "Studio", price: "", dates: "Jun 1 – Aug 31", neighborhood: "", link: "", poster: "", posterCompany: "", amenities: "" });
   const [localGroups, setLocalGroups] = useState([]);
   const [showAddGroup, setShowAddGroup] = useState(false);
+  const [accountKind, setAccountKind] = useState(null);
+  const [joinedGroupIds, setJoinedGroupIds] = useState([]);
+  const isVerifiedIntern = accountKind === "student";
   const [addGroupForm, setAddGroupForm] = useState({ name: "", category: "Social", emoji: "👥", link: "", creator: "", creatorCompany: "" });
   const [savedListingIds, setSavedListingIds] = useState([]);
   const [contactFor, setContactFor] = useState(null);
+  const [contactError, setContactError] = useState("");
   const [contactMsg, setContactMsg] = useState("");
   const [contactSent, setContactSent] = useState(false);
   const [activeNeighborhood, setActiveNeighborhood] = useState(null);
@@ -556,13 +618,8 @@ export default function InternHub() {
     } catch {}
   }, []);
 
-  useEffect(() => {
-    try { setSavedListingIds(JSON.parse(localStorage.getItem("internnest-saved") || "[]")); } catch {}
-  }, []);
-
-  useEffect(() => {
-    localStorage.setItem("internnest-saved", JSON.stringify(savedListingIds));
-  }, [savedListingIds]);
+  // Saved listings live in the account when signed in (and in this browser otherwise).
+  useEffect(() => { loadSaved().then(setSavedListingIds).catch(() => {}); }, []);
 
   useEffect(() => {
     setActiveNeighborhood(null);
@@ -578,7 +635,36 @@ export default function InternHub() {
     return () => clearTimeout(t);
   }, [activeNeighborhood, activeTab]);
 
-  const toggleSaved = (id) => setSavedListingIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+  useEffect(() => {
+    if (!supabase) return;
+    myAccountKind().then(setAccountKind).catch(() => {});
+    supabase.auth.getUser().then(async ({ data }) => {
+      if (!data.user) return;
+      const { data: rows } = await supabase.from("group_members").select("group_id").eq("user_id", data.user.id);
+      setJoinedGroupIds((rows || []).map(r => r.group_id));
+    });
+  }, []);
+
+  const reloadGroups = async () => {
+    const gData = await getInterestGroups(selectedCity.id);
+    setInterestGroupsData(prev => ({ ...prev, [selectedCity.id]: gData }));
+  };
+
+  const joinGroup = async (g) => {
+    if (!supabase) return;
+    if (!isVerifiedIntern) { window.location.href = "/signup"; return; }
+    const { error } = await supabase.from("group_members").insert({ group_id: g.id });
+    if (error && error.code !== "23505") { window.alert(error.message); return; }
+    setJoinedGroupIds(ids => [...ids, g.id]);
+    reloadGroups();
+  };
+
+  const toggleSaved = (id) => setSavedListingIds(prev => {
+    const saving = !prev.includes(id);
+    const next = saving ? [...prev, id] : prev.filter(x => x !== id);
+    setSaved(id, saving, next).catch(() => {});
+    return next;
+  });
   const neighborhoodKey = (id) => id === "ny" ? "nyc" : id;
   const handleNeighborhoodClick = (name) => { setActiveTab("neighborhoods"); setActiveNeighborhood(name); };
 
@@ -595,6 +681,54 @@ export default function InternHub() {
     }, 700);
     return () => clearTimeout(t);
   }, [searchQuery, selectedCity.id]);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(`internnest_office_${selectedCity.id}`) || "null");
+      setOffice(saved && typeof saved.lat === "number" && typeof saved.lng === "number" ? saved : null);
+    } catch { setOffice(null); }
+    setOfficeQuery("");
+    setOfficeError("");
+  }, [selectedCity.id]);
+
+  const chooseOffice = (place) => {
+    setOffice(place);
+    setOfficeError("");
+    setShowOutside(false);
+    try {
+      if (place) localStorage.setItem(`internnest_office_${selectedCity.id}`, JSON.stringify(place));
+      else localStorage.removeItem(`internnest_office_${selectedCity.id}`);
+    } catch {}
+  };
+
+  // The hero search: find the office anywhere, switch to the nearest city we cover, and show housing around it.
+  const searchFromHero = async (e) => {
+    e.preventDefault();
+    if (heroQuery.trim().length < 3) return;
+    setHeroBusy(true); setHeroError("");
+    const place = await geocode(heroQuery);
+    setHeroBusy(false);
+    if (!place) { setHeroError("Couldn't find that address. Try adding the city."); return; }
+    const nearest = citiesData
+      .map((c) => ({ c, miles: milesBetween(place, c) }))
+      .sort((a, b) => a.miles - b.miles)[0];
+    if (!nearest || nearest.miles > 75) { setHeroError("We don't cover that area yet. Pick a city below to join its waitlist."); return; }
+    try { localStorage.setItem(`internnest_office_${nearest.c.id}`, JSON.stringify(place)); } catch {}
+    if (nearest.c.id === selectedCity.id) chooseOffice(place); else setSelectedCity(nearest.c);
+    setActiveTab("housing");
+    setTimeout(() => document.getElementById("housing-section")?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+  };
+
+  const lookUpOffice = async (e) => {
+    e.preventDefault();
+    if (officeQuery.trim().length < 3) return;
+    setOfficeBusy(true);
+    setOfficeError("");
+    const place = await geocode(officeQuery, selectedCity.name);
+    setOfficeBusy(false);
+    if (place) chooseOffice(place);
+    else setOfficeError("Couldn't find that address. Try adding the street number or zip code.");
+  };
 
   const tabs = [
     { id: "housing", label: "Housing", icon: "🏠" },
@@ -617,10 +751,20 @@ export default function InternHub() {
     const matchesNeighborhood = neighborhoodFilter === "All" || l.neighborhood === neighborhoodFilter;
     return matchesType && matchesSearch && matchesPrice && matchesNeighborhood;
   });
-  const hasMapData = filteredListings.some(l => l.lat && l.lng) || !!searchPin || (TRANSIT_STOPS[selectedCity.id] || []).length > 0;
-  const displayListings = highlightedListingId && filteredListings.some(l => l.id === highlightedListingId)
-    ? [filteredListings.find(l => l.id === highlightedListingId), ...filteredListings.filter(l => l.id !== highlightedListingId)]
-    : filteredListings;
+  // With an office chosen, each listing gets a commute estimate, the closest come first, and listings beyond the radius
+  // are hidden unless the intern asks to see them. Listings without a map location stay, at the end.
+  const withCommute = filteredListings.map(l => ({
+    ...l,
+    commute: office && l.lat && l.lng ? estimateCommute(l, office) : null,
+  }));
+  const outsideCount = office ? withCommute.filter(l => l.commute && l.commute.miles > radiusMiles).length : 0;
+  const nearbyListings = !office ? withCommute : withCommute
+    .filter(l => showOutside || !l.commute || l.commute.miles <= radiusMiles)
+    .sort((a, b) => (a.commute ? a.commute.miles : Infinity) - (b.commute ? b.commute.miles : Infinity));
+  const hasMapData = nearbyListings.some(l => l.lat && l.lng) || !!searchPin || !!office || (TRANSIT_STOPS[selectedCity.id] || []).length > 0;
+  const displayListings = highlightedListingId && nearbyListings.some(l => l.id === highlightedListingId)
+    ? [nearbyListings.find(l => l.id === highlightedListingId), ...nearbyListings.filter(l => l.id !== highlightedListingId)]
+    : nearbyListings;
 
   return (
     <div style={{
@@ -668,6 +812,10 @@ export default function InternHub() {
           from { opacity: 0; transform: translateY(30px) scale(0.97); }
           to { opacity: 1; transform: translateY(0) scale(1); }
         }
+        @keyframes floatA { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }
+        @keyframes floatB { 0%, 100% { translate: 0 0; } 50% { translate: 0 8px; } }
+        @keyframes blob { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(30px, -20px) scale(1.08); } }
+        @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
         @keyframes marquee {
           from { transform: translateX(0); }
           to { transform: translateX(-50%); }
@@ -688,6 +836,18 @@ export default function InternHub() {
           .inn-cols { flex-direction: column !important; gap: 24px !important; }
           .inn-map { width: 100% !important; }
           .inn-grid { grid-template-columns: 1fr !important; }
+          .inn-layout { flex-direction: column !important; gap: 16px !important; }
+          .inn-sidebar { width: 100% !important; }
+          .inn-sidebar-inner { position: static !important; }
+          .inn-citylist { flex-direction: row !important; overflow-x: auto; padding-bottom: 6px; }
+          .inn-citylist > div { width: auto !important; min-width: 150px; flex-shrink: 0; }
+          .inn-tabs { width: 100% !important; overflow-x: auto; }
+          .inn-tabs > button { flex-shrink: 0; }
+          .inn-preview { display: none; }
+          .inn-grid3, .inn-grid2 { grid-template-columns: 1fr !important; }
+          .inn-filters { padding: 14px !important; }
+          .inn-filters div { min-width: 0; flex-wrap: wrap; }
+          .inn-filters form { flex-direction: column; }
         }
       `}</style>
 
@@ -730,7 +890,10 @@ export default function InternHub() {
               InternNest
             </span>
           </div>
-          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            {[["Roommates", "/connect"], ["Inbox", "/inbox"], ["For landlords", "/pricing"]].map(([text, href]) => (
+              <a key={href} href={href} style={{ padding: "8px 12px", fontSize: 14, fontWeight: 600, color: "var(--text-muted)", textDecoration: "none", fontFamily: "'DM Sans', sans-serif" }}>{text}</a>
+            ))}
             <button
               onClick={() => setDarkMode(!darkMode)}
               title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
@@ -756,7 +919,7 @@ export default function InternHub() {
                   </span>
                   {(me.name || "Profile").split(" ")[0]}
                 </button>
-                <button onClick={() => { localStorage.removeItem("internnest_user"); window.location.reload(); }} style={{
+                <button onClick={async () => { localStorage.removeItem("internnest_user"); if (supabase) await supabase.auth.signOut(); window.location.reload(); }} style={{
                   padding: "10px 18px", borderRadius: 100, border: "1px solid var(--border)",
                   background: "transparent", color: "var(--text-muted)", fontSize: 14, cursor: "pointer", fontFamily: "'DM Sans', sans-serif",
                 }}>
@@ -787,9 +950,11 @@ export default function InternHub() {
 
         {/* Hero */}
         <section style={{
-          textAlign: "center", padding: "48px 0 40px",
+          textAlign: "center", padding: "64px 0 40px", position: "relative",
           animation: "heroText 0.8s ease",
         }}>
+          <div aria-hidden style={{ position: "absolute", inset: "-40px 10% auto", height: 420, zIndex: -1, pointerEvents: "none",
+            background: `radial-gradient(closest-side, ${selectedCity.color}38, transparent)`, filter: "blur(40px)", animation: "blob 14s ease-in-out infinite" }} />
           <div style={{
             fontSize: 13, fontWeight: 600, color: selectedCity.color,
             letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 16,
@@ -799,11 +964,11 @@ export default function InternHub() {
           </div>
           <h1 style={{
             fontFamily: "'Instrument Serif', Georgia, serif",
-            fontSize: "clamp(36px, 5vw, 60px)",
+            fontSize: "clamp(42px, 6.5vw, 84px)",
             fontWeight: 400,
             lineHeight: 1.1,
             letterSpacing: "-0.02em",
-            maxWidth: 700,
+            maxWidth: 900,
             margin: "0 auto",
             color: "var(--text)",
           }}>
@@ -821,8 +986,28 @@ export default function InternHub() {
             fontSize: 17, color: "var(--text-muted)", marginTop: 20,
             maxWidth: 500, margin: "20px auto 0", lineHeight: 1.6,
           }}>
-            Short-term, month-to-month subleases only — plus transit tips and a community of fellow interns, all in one place.
+            Verified short-term housing near your office, roommates who match your vibe, and a community of interns in your city.
           </p>
+          <form onSubmit={searchFromHero} style={{ display: "flex", gap: 8, maxWidth: 560, margin: "28px auto 0", padding: 6, borderRadius: 100, background: "var(--surface)", border: "1px solid var(--border)" }}>
+            <input
+              value={heroQuery}
+              onChange={(e) => setHeroQuery(e.target.value)}
+              placeholder="🏢 Where's your internship? e.g. 1 Hacker Way, Menlo Park"
+              aria-label="Your internship office address"
+              style={{ flex: 1, minWidth: 0, padding: "12px 18px", border: "none", background: "transparent", color: "var(--text)", fontSize: 15, fontFamily: "'DM Sans', sans-serif", outline: "none" }}
+            />
+            <button type="submit" disabled={heroBusy} style={{ padding: "12px 22px", borderRadius: 100, border: "none", background: selectedCity.color, color: "#fff", fontSize: 15, fontWeight: 700, cursor: "pointer", fontFamily: "'DM Sans', sans-serif", whiteSpace: "nowrap" }}>
+              {heroBusy ? "Finding…" : "Find housing"}
+            </button>
+          </form>
+          {heroError && <div style={{ marginTop: 10, fontSize: 13, color: "#f0b34a" }}>{heroError}</div>}
+          <div style={{ display: "flex", justifyContent: "center", gap: 18, flexWrap: "wrap", marginTop: 22, fontSize: 13, color: "var(--text-muted)", fontFamily: "'DM Sans', sans-serif" }}>
+            <span>✓ Every poster verified</span>
+            <span>🔒 Addresses stay private</span>
+            <span>🗺️ Sorted by your commute</span>
+            <span>🤝 Roommates who fit</span>
+          </div>
+          <HeroPreview color={selectedCity.color} />
         </section>
 
         {/* Testimonials Marquee */}
@@ -876,16 +1061,22 @@ export default function InternHub() {
           </div>
         </div>
 
-        {/* Two-column layout: sidebar + content */}
-        <div style={{ display: "flex", gap: 24, alignItems: "flex-start" }}>
+        <HowItWorks color={selectedCity.color} />
+        <WhyInternNest color={selectedCity.color} />
+        <div style={{ margin: "72px 0 28px" }}>
+          <SectionTitle color={selectedCity.color} eyebrow="Explore" title={`Housing, neighborhoods & people in ${selectedCity.name}`} />
+        </div>
 
-          {/* Left: City Sidebar */}
-          <div style={{ width: 210, flexShrink: 0 }}>
-            <div style={{ position: "sticky", top: 24 }}>
+        {/* Two-column layout: sidebar + content */}
+        <div className="inn-layout" style={{ display: "flex", gap: 24, alignItems: "flex-start" }}>
+
+          {/* Left: City Sidebar (a scrollable row of cities on phones) */}
+          <div className="inn-sidebar" style={{ width: 210, flexShrink: 0 }}>
+            <div className="inn-sidebar-inner" style={{ position: "sticky", top: 24 }}>
               <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-subtle)", letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 12, paddingLeft: 2 }}>
                 Select City
               </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div className="inn-citylist" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {citiesData.map((city, i) => (
                   <CityCard
                     key={city.id}
@@ -910,7 +1101,7 @@ export default function InternHub() {
           </div>
 
           {/* Right: Main content */}
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ flex: 1, minWidth: 0, width: "100%" }}>
 
         {/* City Stats Bar */}
         <div style={{
@@ -937,7 +1128,7 @@ export default function InternHub() {
         </div>
 
         {/* Tabs */}
-        <div style={{
+        <div className="inn-tabs" style={{
           display: "flex", gap: 6, marginBottom: 28,
           background: "var(--surface)", borderRadius: 16, padding: 5,
           border: "1px solid var(--border-subtle)", width: "fit-content",
@@ -973,12 +1164,71 @@ export default function InternHub() {
 
         {/* === HOUSING TAB === */}
         {activeTab === "housing" && (
-          <section key={selectedCity.id + "-housing"}>
+          <section key={selectedCity.id + "-housing"} id="housing-section" style={{ scrollMarginTop: 20 }}>
             {/* Filter panel */}
-            <div style={{
+            <div className="inn-filters" style={{
               background: "var(--surface)", border: "1px solid var(--border-subtle)",
               borderRadius: 18, padding: "16px 20px", marginBottom: 20,
             }}>
+              {/* Office: the starting point for everything below */}
+              <div style={{ marginBottom: 16, paddingBottom: 16, borderBottom: "1px solid var(--border-subtle)" }}>
+                <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text)", fontFamily: "'DM Sans', sans-serif", marginBottom: 4 }}>
+                  🏢 Where&apos;s your internship?
+                </div>
+                <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 10 }}>
+                  We&apos;ll show the places closest to your office first, with commute estimates.
+                </div>
+                <form onSubmit={lookUpOffice} style={{ display: "flex", gap: 8 }}>
+                  <input
+                    type="text"
+                    placeholder="Office address or company, e.g. 1 Hacker Way"
+                    value={officeQuery}
+                    onChange={(e) => setOfficeQuery(e.target.value)}
+                    style={{
+                      flex: 1, padding: "10px 16px", borderRadius: 12,
+                      border: "1px solid var(--input-border)", background: "var(--input-bg)",
+                      color: "var(--text)", fontSize: 14, fontFamily: "'DM Sans', sans-serif", outline: "none", minWidth: 0,
+                    }}
+                  />
+                  <button type="submit" disabled={officeBusy || officeQuery.trim().length < 3} style={{
+                    padding: "10px 18px", borderRadius: 12, border: "none", background: selectedCity.color, color: "#fff",
+                    fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "'DM Sans', sans-serif",
+                    opacity: officeBusy || officeQuery.trim().length < 3 ? 0.6 : 1,
+                  }}>{officeBusy ? "Finding…" : "Set office"}</button>
+                </form>
+                {officeError && <div style={{ fontSize: 12, color: "#f0b34a", marginTop: 8 }}>{officeError}</div>}
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
+                  {(OFFICES[selectedCity.id] || []).map((o) => (
+                    <button key={o.label} onClick={() => chooseOffice(o)} style={{
+                      padding: "5px 12px", borderRadius: 100, cursor: "pointer",
+                      border: office?.label === o.label ? "none" : "1px solid var(--input-border)",
+                      background: office?.label === o.label ? `${selectedCity.color}22` : "transparent",
+                      color: office?.label === o.label ? selectedCity.color : "var(--text-muted)",
+                      fontSize: 12, fontWeight: 600, fontFamily: "'DM Sans', sans-serif",
+                    }}>{o.label}</button>
+                  ))}
+                </div>
+                {office && (
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: selectedCity.color }}>📍 {office.label}</span>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: "var(--text-subtle)", letterSpacing: "0.08em", textTransform: "uppercase", marginLeft: 6 }}>Within</span>
+                    {RADIUS_CHOICES_MILES.map((r) => (
+                      <button key={r} onClick={() => setRadiusMiles(r)} style={{
+                        padding: "4px 11px", borderRadius: 100, cursor: "pointer",
+                        border: radiusMiles === r ? "none" : "1px solid var(--input-border)",
+                        background: radiusMiles === r ? `${selectedCity.color}22` : "transparent",
+                        color: radiusMiles === r ? selectedCity.color : "var(--text-muted)",
+                        fontSize: 12, fontWeight: 600, fontFamily: "'DM Sans', sans-serif",
+                      }}>{r} mi</button>
+                    ))}
+                    <button onClick={() => chooseOffice(null)} style={{
+                      background: "none", border: "none", color: "var(--text-subtle)", fontSize: 12, cursor: "pointer",
+                      fontFamily: "'DM Sans', sans-serif", textDecoration: "underline",
+                    }}>Clear</button>
+                  </div>
+                )}
+              </div>
+
               {/* Search */}
               <input
                 type="text"
@@ -1056,8 +1306,14 @@ export default function InternHub() {
             {/* Listing count + clear highlight */}
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
               <span style={{ fontSize: 13, color: "var(--text-subtle)", fontFamily: "'DM Sans', sans-serif" }}>
-                {filteredListings.length} listing{filteredListings.length !== 1 ? "s" : ""}
+                {nearbyListings.length} listing{nearbyListings.length !== 1 ? "s" : ""}{office ? ` near ${office.label}` : ""}
               </span>
+              {office && outsideCount > 0 && (
+                <button onClick={() => setShowOutside(v => !v)} style={{
+                  background: "none", border: "none", color: selectedCity.color, fontSize: 12, fontWeight: 600,
+                  cursor: "pointer", fontFamily: "'DM Sans', sans-serif", textDecoration: "underline",
+                }}>{showOutside ? `Hide ${outsideCount} farther than ${radiusMiles} mi` : `Show ${outsideCount} farther than ${radiusMiles} mi`}</button>
+              )}
               {highlightedListingId && (
                 <button
                   onClick={() => setHighlightedListingId(null)}
@@ -1082,13 +1338,16 @@ export default function InternHub() {
                     ((NEIGHBORHOODS[neighborhoodKey(selectedCity.id)] || {}).neighborhoods || []).map(n => n.name)
                   );
                   return displayListings.length > 0 ? displayListings.map((l, i) => (
-                    <ListingCard key={l.id} listing={l} cityColor={selectedCity.color} index={i} isHighlighted={l.id === highlightedListingId} onSelect={setHighlightedListingId} isSaved={savedListingIds.includes(l.id)} onToggleSave={toggleSaved} onNeighborhoodClick={l.neighborhood && guideNames.has(l.neighborhood) ? handleNeighborhoodClick : undefined} onContact={setContactFor} />
+                    <ListingCard key={l.id} listing={l} cityColor={selectedCity.color} index={i} isHighlighted={l.id === highlightedListingId} onSelect={setHighlightedListingId} isSaved={savedListingIds.includes(l.id)} onToggleSave={toggleSaved} onNeighborhoodClick={l.neighborhood && guideNames.has(l.neighborhood) ? handleNeighborhoodClick : undefined} onContact={setContactFor} office={office} />
                   )) : (
                     <div style={{
                       textAlign: "center", padding: 60, color: "var(--text-muted)",
                       fontSize: 16, borderRadius: 20, border: "1px dashed var(--border)",
                     }}>
-                      No verified listings yet — be the first to list your place below.
+                      {office && outsideCount > 0
+                        ? `No listings within ${radiusMiles} mi of ${office.label}. Try a bigger radius.`
+                        : `No listings in ${selectedCity.name} yet. Get notified when it opens, or be the first to list your place.`}
+                      {!(office && outsideCount > 0) && <WaitlistForm cityId={selectedCity.id} cityName={selectedCity.name} color={selectedCity.color} />}
                     </div>
                   );
                 })()}
@@ -1121,7 +1380,7 @@ export default function InternHub() {
                 <div className="inn-map" style={{ width: 400, flexShrink: 0 }}>
                   <div style={{ position: "sticky", top: 24 }}>
                     <ApartmentMap
-                      listings={filteredListings}
+                      listings={nearbyListings}
                       cityColor={selectedCity.color}
                       darkMode={darkMode}
                       cityId={selectedCity.id}
@@ -1130,6 +1389,8 @@ export default function InternHub() {
                       searchPin={searchPin}
                       transitStops={TRANSIT_STOPS[selectedCity.id] || []}
                       cityCenter={[selectedCity.lat, selectedCity.lng]}
+                      office={office}
+                      radiusMiles={radiusMiles}
                     />
                   </div>
                 </div>
@@ -1218,8 +1479,8 @@ export default function InternHub() {
               </span>
             </div>
 
-            {me ? (
-              <a href={DISCORD_INVITE} target="_blank" rel="noreferrer" style={{
+            {isVerifiedIntern || (!supabase && me) ? (
+              <a href={process.env.NEXT_PUBLIC_DISCORD_CLIENT_ID ? "/profile#discord" : DISCORD_INVITE} target={process.env.NEXT_PUBLIC_DISCORD_CLIENT_ID ? undefined : "_blank"} rel="noreferrer" style={{
                 display: "flex", alignItems: "center", gap: 16, textDecoration: "none",
                 marginBottom: 24, padding: 22, borderRadius: 18,
                 background: "linear-gradient(135deg, rgba(88,101,242,0.18), rgba(88,101,242,0.06))",
@@ -1247,10 +1508,10 @@ export default function InternHub() {
                 <span style={{ fontSize: 34 }}>🔒</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 20, color: "var(--text)" }}>
-                    Discord — verified interns only
+                    Discord: students only
                   </div>
                   <div style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 2 }}>
-                    Sign up with your .edu to unlock the invite and join your city&apos;s channels.
+                    Sign up with your school email to unlock your city&apos;s channels.
                   </div>
                 </div>
                 <span style={{ padding: "10px 22px", borderRadius: 100, background: selectedCity.color, color: "#fff", fontSize: 14, fontWeight: 600, whiteSpace: "nowrap", flexShrink: 0 }}>
@@ -1271,7 +1532,7 @@ export default function InternHub() {
                   Find your people
                 </div>
                 <div style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 2 }}>
-                  Meet other verified interns at your company &amp; in {selectedCity.name}.
+                  Meet other students interning at your company &amp; in {selectedCity.name}.
                 </div>
               </div>
               <span style={{ padding: "10px 22px", borderRadius: 100, background: selectedCity.color, color: "#fff", fontSize: 14, fontWeight: 600, whiteSpace: "nowrap", flexShrink: 0 }}>
@@ -1281,7 +1542,7 @@ export default function InternHub() {
 
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               {[...(interestGroupsData[selectedCity.id] || []), ...localGroups.filter(g => g.cityId === selectedCity.id)].map((g, i) => (
-                <GroupCard key={g.name + i} g={g} index={i} cityColor={selectedCity.color} />
+                <GroupCard key={(g.id || g.name) + i} g={g} index={i} cityColor={selectedCity.color} joined={!!g.id && joinedGroupIds.includes(g.id)} onJoin={joinGroup} />
               ))}
             </div>
 
@@ -1312,6 +1573,8 @@ export default function InternHub() {
         </div>{/* end two-column layout */}
 
         {/* Footer */}
+        <LandlordBand color={selectedCity.color} />
+
         <footer style={{
           marginTop: 64, paddingTop: 32, paddingBottom: 40,
           borderTop: "1px solid var(--border-subtle)",
@@ -1329,6 +1592,9 @@ export default function InternHub() {
             <span style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 18, color: "var(--text)" }}>InternNest</span>
           </div>
           <div style={{ fontSize: 13, color: "var(--text-subtle)", display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
+            <a href="/connect" style={{ color: "var(--text-subtle)", textDecoration: "none" }}>Roommates</a>
+            <a href="/pricing" style={{ color: "var(--text-subtle)", textDecoration: "none" }}>For landlords</a>
+            <a href="/list" style={{ color: "var(--text-subtle)", textDecoration: "none" }}>List your place</a>
             <a href="/terms" style={{ color: "var(--text-subtle)", textDecoration: "none" }}>Terms</a>
             <a href="/privacy" style={{ color: "var(--text-subtle)", textDecoration: "none" }}>Privacy</a>
             <span>© 2026 InternNest · Built for interns, by interns</span>
@@ -1338,38 +1604,59 @@ export default function InternHub() {
 
       {/* Contact Modal */}
       {contactFor && (
-        <div onClick={() => { setContactFor(null); setContactSent(false); setContactMsg(""); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+        <div onClick={() => { setContactFor(null); setContactSent(false); setContactMsg(""); setContactError(""); }} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
           <div onClick={e => e.stopPropagation()} style={{ background: "#141420", border: "1px solid var(--border)", borderRadius: 22, padding: 28, maxWidth: 420, width: "100%", color: "var(--text)" }}>
             {contactSent ? (
               <div style={{ textAlign: "center" }}>
                 <div style={{ fontSize: 36 }}>✅</div>
                 <div style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 22, marginTop: 8 }}>Message sent!</div>
                 <div style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 8, lineHeight: 1.5 }}>
-                  {contactFor.poster} will get your note. (Full in-app messaging arrives with accounts.)
+                  {contactFor.poster} will see your message and can reply in your InternNest inbox.
                 </div>
-                <button onClick={() => { setContactFor(null); setContactSent(false); setContactMsg(""); }} style={{ marginTop: 18, padding: "10px 24px", borderRadius: 100, border: "none", background: selectedCity.color, color: "#fff", fontWeight: 600, cursor: "pointer", fontFamily: "'DM Sans', sans-serif" }}>Done</button>
+                <button onClick={() => { setContactFor(null); setContactSent(false); setContactMsg(""); setContactError(""); }} style={{ marginTop: 18, padding: "10px 24px", borderRadius: 100, border: "none", background: selectedCity.color, color: "#fff", fontWeight: 600, cursor: "pointer", fontFamily: "'DM Sans', sans-serif" }}>Done</button>
               </div>
             ) : (
               <>
                 <div style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 22, marginBottom: 4 }}>Contact {contactFor.poster}</div>
                 <div style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 16 }}>About &ldquo;{contactFor.title}&rdquo; · {contactFor.posterCompany}</div>
+                {canMessageListing(contactFor.id) && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
+                    {QUICK_QUESTIONS.slice(0, 4).map((q) => (
+                      <button key={q} type="button" onClick={() => setContactMsg((m) => (m.includes(q) ? m : `${m.trim()}\n${q}`.trim()))}
+                        style={{ padding: "5px 10px", borderRadius: 100, border: "1px solid var(--border)", background: "transparent", color: "var(--text-muted)", fontSize: 12, cursor: "pointer", fontFamily: "'DM Sans', sans-serif" }}>
+                        + {q}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <textarea value={contactMsg} onChange={e => setContactMsg(e.target.value)} placeholder="Hi! I'm an intern interested in your place — is it still available?" style={{ width: "100%", minHeight: 100, padding: 14, borderRadius: 12, background: "var(--input-bg)", border: "1px solid var(--input-border)", color: "var(--text)", fontFamily: "'DM Sans', sans-serif", fontSize: 14, resize: "vertical", outline: "none" }} />
+                {!canMessageListing(contactFor.id) && (
+                  <div style={{ fontSize: 13, color: "#f0b34a", marginBottom: 10, lineHeight: 1.5 }}>
+                    {contactFor.link
+                      ? "This is an external listing. Contact the poster through its original site."
+                      : "Messaging isn't available for this sample listing."}
+                  </div>
+                )}
+                {contactError && <div style={{ fontSize: 13, color: "#ff6b6b", marginTop: 10, lineHeight: 1.5 }}>{contactError}</div>}
                 <button
-                  onClick={() => {
-                    const user = JSON.parse(localStorage.getItem("internnest_user") || "null");
-                    if (!user) { window.location.href = "/signup"; return; }
-                    const inq = JSON.parse(localStorage.getItem("internnest_inquiries") || "[]");
-                    inq.push({ listingId: contactFor.id, to: contactFor.poster, from: user.name, message: contactMsg, at: Date.now() });
-                    localStorage.setItem("internnest_inquiries", JSON.stringify(inq));
-                    setContactSent(true);
+                  onClick={async () => {
+                    setContactError("");
+                    try {
+                      const result = await messageListingOwner(contactFor.id, contactMsg);
+                      if (result.ok) window.location.href = `/inbox?c=${result.conversationId}`;
+                      else if (result.reason === "sign_in") window.location.href = "/signup";
+                      else setContactError(result.message ?? "Couldn't send your message.");
+                    } catch (err) {
+                      setContactError(err instanceof Error ? err.message : "Couldn't send your message. Please try again.");
+                    }
                   }}
-                  disabled={!contactMsg.trim()}
-                  style={{ marginTop: 14, width: "100%", padding: 13, borderRadius: 100, border: "none", background: selectedCity.color, color: "#fff", fontSize: 15, fontWeight: 700, cursor: contactMsg.trim() ? "pointer" : "not-allowed", opacity: contactMsg.trim() ? 1 : 0.5, fontFamily: "'DM Sans', sans-serif" }}
+                  disabled={!contactMsg.trim() || !canMessageListing(contactFor.id)}
+                  style={{ marginTop: 14, width: "100%", padding: 13, borderRadius: 100, border: "none", background: selectedCity.color, color: "#fff", fontSize: 15, fontWeight: 700, cursor: contactMsg.trim() && canMessageListing(contactFor.id) ? "pointer" : "not-allowed", opacity: contactMsg.trim() && canMessageListing(contactFor.id) ? 1 : 0.5, fontFamily: "'DM Sans', sans-serif" }}
                 >
                   Send message
                 </button>
                 <div style={{ fontSize: 12, color: "var(--text-subtle)", marginTop: 10, textAlign: "center", lineHeight: 1.5 }}>
-                  Verified interns only. ⚠️ Never send money (Zelle/Venmo/wire) before seeing and verifying the place in person.
+                  Students only. ⚠️ Never send money (Zelle/Venmo/wire) before seeing and verifying the place in person.
                 </div>
               </>
             )}
@@ -1406,8 +1693,24 @@ export default function InternHub() {
           </div>
         );
         const EMOJI_OPTIONS = ["👥", "🏀", "🎮", "🍕", "🎵", "🏋️", "🚴", "🎨", "📚", "🧳", "🌮", "🎯", "🏖️", "🎲", "💻", "🌿"];
-        const handleSubmit = (e) => {
+        const handleSubmit = async (e) => {
           e.preventDefault();
+          if (supabase) {
+            if (!isVerifiedIntern) { window.location.href = "/signup"; return; }
+            if (addGroupForm.name.trim().length < 3) return;
+            if (addGroupForm.link && !addGroupForm.link.startsWith("https://")) { window.alert("Group links must start with https://"); return; }
+            const { data: created, error } = await supabase.from("community_groups").insert({
+              city_id: selectedCity.id, name: addGroupForm.name.trim(), category: addGroupForm.category,
+              emoji: addGroupForm.emoji, link: addGroupForm.link || null,
+            }).select("id").single();
+            if (error) { window.alert(error.message); return; }
+            await supabase.from("group_members").insert({ group_id: created.id });
+            setJoinedGroupIds(ids => [...ids, created.id]);
+            await reloadGroups();
+            setShowAddGroup(false);
+            setAddGroupForm({ name: "", category: "Social", emoji: "👥", link: "", creator: "", creatorCompany: "" });
+            return;
+          }
           if (!addGroupForm.name || !addGroupForm.creator) return;
           const newGroup = {
             cityId: selectedCity.id,
@@ -1447,10 +1750,12 @@ export default function InternHub() {
                   </div>
                 </div>
                 {field("Group Link (Discord, Slack, WhatsApp…)", "link", "url", { placeholder: "https://discord.gg/..." })}
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                  {field("Your Name *", "creator", "text", { placeholder: "Alex R." })}
-                  {field("Company / Employer", "creatorCompany", "text", { placeholder: "Google" })}
-                </div>
+                {!supabase && (
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                    {field("Your Name *", "creator", "text", { placeholder: "Alex R." })}
+                    {field("Company / Employer", "creatorCompany", "text", { placeholder: "Google" })}
+                  </div>
+                )}
                 <div style={{ display: "flex", gap: 10, marginTop: 8 }}>
                   <button type="button" onClick={() => setShowAddGroup(false)} style={{ flex: 1, padding: "12px 0", borderRadius: 100, border: "1px solid #e2e5ea", background: "#f7f8fa", color: "#6b7280", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "'DM Sans', sans-serif" }}>Cancel</button>
                   <button type="submit" style={{ flex: 2, padding: "12px 0", borderRadius: 100, border: "none", background: selectedCity.color, color: "#fff", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "'DM Sans', sans-serif" }}>Create Group</button>

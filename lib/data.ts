@@ -1,3 +1,5 @@
+import { tourUrl } from './videoTour';
+import { photoUrl } from './listings';
 import { supabase, isSupabaseConfigured } from './supabase';
 import {
   FALLBACK_CITIES,
@@ -76,18 +78,19 @@ export async function getListings(cityId: string): Promise<Listing[]> {
   if (!isSupabaseConfigured || !supabase) return fallback;
 
   try {
-    const { data, error } = await supabase.from('listings').select('*').eq('city_id', cityId);
+    const { data, error } = await supabase.from('listings').select('*').eq('city_id', cityId).eq('status', 'published');
     if (error) {
       console.warn(`Supabase getListings error for city ${cityId}:`, error.message);
       return fallback;
     }
     
-    return data.map(row => ({
+    // Places marked as taken stay on the owner's profile but leave the public list.
+    return data.filter(row => row.is_available !== false).map(row => ({
       id: row.id,
       title: row.title,
       price: row.price,
       type: row.type,
-      dates: row.dates,
+      dates: row.dates ?? (row.start_date && row.end_date ? `${row.start_date} – ${row.end_date}` : ''),
       amenities: row.amenities,
       poster: row.poster_name,
       posterCompany: row.poster_company,
@@ -96,6 +99,13 @@ export async function getListings(cityId: string): Promise<Listing[]> {
       link: row.link ?? undefined,
       transport: row.transport ?? undefined,
       neighborhood: row.neighborhood ?? undefined,
+      // Rounded to about 100 m by the database, so this is the area, not the exact address.
+      lat: row.lat ?? undefined,
+      lng: row.lng ?? undefined,
+      posterType: row.poster_type ?? undefined,
+      tourVideo: tourUrl(row.tour_video) ?? undefined,
+      tourThumbnail: tourUrl(row.tour_thumbnail) ?? undefined,
+      photo: row.photos?.[0] ? photoUrl(row.photos[0]) : undefined,
     }));
   } catch (err) {
     console.warn(`Failed to fetch listings for city ${cityId}:`, err);
@@ -128,8 +138,22 @@ export async function getTransport(cityId: string): Promise<TransportOption[]> {
 }
 
 export async function getInterestGroups(cityId: string): Promise<InterestGroup[]> {
-  const fallback = FALLBACK_INTEREST_GROUPS[cityId] ?? [];
+  // Built-in groups are examples (their member counts aren't real), so they're marked as such.
+  const fallback = (FALLBACK_INTEREST_GROUPS[cityId] ?? []).map(g => ({ ...g, example: true }));
   if (!isSupabaseConfigured || !supabase) return fallback;
+
+  // Real groups, with real member counts.
+  const real = await supabase.from('community_groups_with_counts').select('*').eq('city_id', cityId).order('created_at');
+  if (!real.error && real.data && real.data.length > 0) {
+    return real.data.map(row => ({
+      id: row.id,
+      name: row.name,
+      members: Number(row.member_count ?? 0),
+      emoji: row.emoji,
+      category: row.category,
+      link: row.link ?? undefined,
+    }));
+  }
 
   try {
     const { data, error } = await supabase.from('interest_groups').select('*').eq('city_id', cityId);

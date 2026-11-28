@@ -1,13 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { claimRememberedReferral, rememberReferral } from "@/lib/billing";
 
-const ACCENT = "#6C63FF";
+import { ACCENT } from "@/lib/brand";
 const CITIES = [
   "San Francisco", "New York", "Boston", "Chicago",
   "Atlanta", "Seattle", "Los Angeles", "Washington, DC",
 ];
+// Personal email providers can't show where someone studies or works, so interns can't verify with them.
+const PERSONAL_EMAIL_DOMAINS = [
+  "gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com", "live.com",
+];
+
 const INTERESTS = [
   "Hiking", "Food", "Fitness", "Tech", "Music", "Art",
   "Gaming", "Coffee", "Travel", "Sports", "Reading", "Nightlife",
@@ -44,18 +50,27 @@ export default function SignupPage() {
     company: "", startDate: "", endDate: "", budget: "", bio: "", linkedin: "",
   });
   const [interests, setInterests] = useState<string[]>([]);
+  // Students sign up with their school email; landlords with any email. The database decides who is verified.
+  const [role, setRole] = useState<"intern" | "landlord">("intern");
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("role") === "landlord") setRole("landlord");
+    rememberReferral();
+  }, []);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) =>
     setF({ ...f, [k]: e.target.value });
   const toggleInterest = (i: string) =>
     setInterests((prev) => (prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i]));
-  const eduOk = /\.edu\s*$/i.test(f.email.trim());
+  const emailDomain = f.email.trim().toLowerCase().split("@")[1] ?? "";
+  const isEdu = /\.edu$/.test(emailDomain);
+  const isPersonal = PERSONAL_EMAIL_DOMAINS.includes(emailDomain);
+  const eduOk = role === "landlord" || (emailDomain !== "" && !isPersonal);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    if (!eduOk) { setError("Students only — use your school's .edu email."); return; }
+    if (!eduOk) { setError("Students: use your school email (.edu) so we can verify you."); return; }
     setBusy(true);
-    const profile = { ...f, interests };
+    const profile = { ...f, interests, role };
     localStorage.setItem("internnest_user", JSON.stringify(profile));
 
     if (isSupabaseConfigured && supabase) {
@@ -80,6 +95,7 @@ export default function SignupPage() {
       const { error } = await supabase.auth.verifyOtp({ email: f.email.trim(), token: code.trim(), type: "email" });
       setBusy(false);
       if (error) { setError("Invalid or expired code — try again."); return; }
+      await claimRememberedReferral();
       setStatus("done");
     } else {
       setBusy(false);
@@ -100,17 +116,19 @@ export default function SignupPage() {
         {status === "done" || status === "stub" ? (
           <div style={{ textAlign: "center", paddingTop: 24 }}>
             <div style={{ fontSize: 40 }}>🪺</div>
-            <h1 style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 30, fontWeight: 400, marginTop: 10 }}>You&apos;re verified!</h1>
+            <h1 style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 30, fontWeight: 400, marginTop: 10 }}>{role === "landlord" ? "Welcome!" : "You're in!"}</h1>
             <p style={{ color: "rgba(255,255,255,0.55)", fontSize: 15, marginTop: 10, lineHeight: 1.6 }}>
-              Your intern profile is set up. Welcome to InternNest.
+              {role === "landlord"
+                ? "Your account is set up. Post a listing and upload proof of ownership to get verified."
+                : "Your intern profile is set up. Welcome to InternNest."}
             </p>
-            <a href="/profile" style={{ display: "inline-block", marginTop: 22, padding: "13px 30px", borderRadius: 100, background: ACCENT, color: "#fff", fontWeight: 600, textDecoration: "none" }}>View your profile →</a>
+            <a href="/profile?welcome=1" style={{ display: "inline-block", marginTop: 22, padding: "13px 30px", borderRadius: 100, background: ACCENT, color: "#fff", fontWeight: 600, textDecoration: "none" }}>Set up your profile →</a>
           </div>
         ) : status === "code" ? (
           <>
-            <h1 style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 32, fontWeight: 400, marginTop: 18 }}>Verify your .edu</h1>
+            <h1 style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 32, fontWeight: 400, marginTop: 18 }}>Check your email</h1>
             <p style={{ color: "rgba(255,255,255,0.5)", fontSize: 14, marginTop: 6, marginBottom: 24 }}>
-              We sent a 6-digit code to <b>{f.email}</b>. Enter it to confirm you&apos;re a student.
+              We sent a 6-digit code to <b>{f.email}</b>. Enter it to confirm it&apos;s you.
             </p>
             <form onSubmit={verify} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <input required inputMode="numeric" style={{ ...input, textAlign: "center", fontSize: 24, letterSpacing: 8 }} placeholder="000000" value={code} onChange={(e) => setCode(e.target.value)} />
@@ -125,16 +143,32 @@ export default function SignupPage() {
           <>
             <h1 style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 34, fontWeight: 400, marginTop: 18 }}>Create your account</h1>
             <p style={{ color: "rgba(255,255,255,0.5)", fontSize: 14, marginTop: 6, marginBottom: 24 }}>
-              Students only — build your intern profile and find your people.
+              {role === "intern"
+                ? "For interns: find housing near your office and meet your people."
+                : "For landlords and property managers: list short-term housing for interns."}
             </p>
+
+            <div style={{ display: "flex", gap: 10, marginBottom: 20 }}>
+              {([["intern", "🎓 I'm a student"], ["landlord", "🏠 I'm a landlord"]] as const).map(([v, text]) => (
+                <button key={v} type="button" onClick={() => setRole(v)} style={{
+                  flex: 1, padding: "12px", borderRadius: 14, cursor: "pointer",
+                  background: role === v ? `${ACCENT}22` : "rgba(255,255,255,0.04)",
+                  border: role === v ? `1.5px solid ${ACCENT}` : "1px solid rgba(255,255,255,0.1)",
+                  color: role === v ? "#fff" : "rgba(255,255,255,0.6)", fontSize: 14, fontWeight: 600, fontFamily: "'DM Sans', sans-serif",
+                }}>{text}</button>
+              ))}
+            </div>
 
             <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <div><label style={label}>Full name</label>
                 <input required style={input} placeholder="Jordan Lee" value={f.name} onChange={set("name")} /></div>
 
-              <div><label style={label}>School email (.edu)</label>
-                <input required type="email" style={input} placeholder="you@university.edu" value={f.email} onChange={set("email")} />
-                {f.email && !eduOk && <p style={{ color: "#f0b34a", fontSize: 12, marginTop: 6 }}>Students only — use your .edu email.</p>}</div>
+              <div><label style={label}>{role === "intern" ? "School email (.edu)" : "Email"}</label>
+                <input required type="email" style={input} placeholder={role === "intern" ? "you@university.edu" : "you@property.com"} value={f.email} onChange={set("email")} />
+                {role === "intern" && f.email.includes("@") && isPersonal && <p style={{ color: "#f0b34a", fontSize: 12, marginTop: 6 }}>Personal emails can&apos;t be verified. Use your school email.</p>}
+                {role === "intern" && isEdu && <p style={{ color: "#3ecf8e", fontSize: 12, marginTop: 6 }}>✓ School emails are verified automatically.</p>}
+                {role === "intern" && emailDomain.includes(".") && !isEdu && !isPersonal && <p style={{ color: "#f0b34a", fontSize: 12, marginTop: 6 }}>InternNest is for students. If this isn&apos;t a school email, use your .edu email instead, or your account won&apos;t be verified.</p>}
+                {role === "landlord" && <p style={{ color: "rgba(255,255,255,0.45)", fontSize: 12, marginTop: 6 }}>After you post, upload proof of ownership or management to get verified.</p>}</div>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
                 <div><label style={label}>School</label>

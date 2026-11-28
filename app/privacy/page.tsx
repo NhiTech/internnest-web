@@ -18,16 +18,16 @@ export default function Privacy() {
         <p style={{ ...p, color: "rgba(255,255,255,0.45)" }}>Last updated: 2026. Starting template — review with legal counsel before launch.</p>
 
         <h2 style={h2}>What we collect</h2>
-        <p style={p}>Your <b>.edu</b> email (for student verification), and the profile info you provide — name, school, company, internship city, dates, budget, interests, bio, and optional LinkedIn. If you post a listing, the details and any files you upload.</p>
+        <p style={p}>Your email (a school email verifies you as a student), and the profile you choose to fill in: name, school, company, internship city and dates, the general area of your office, bio, interests, roommate preferences, and optional LinkedIn. If you post a listing: its details, its exact address, and any proof documents you upload. Messages you send in InternNest. If you link Discord, your Discord user id and name. If you join a city waitlist, that email.</p>
 
         <h2 style={h2}>How we use it</h2>
-        <p style={p}>To verify you&apos;re a student, personalize housing and community, connect you with other verified interns, and operate the service. We don&apos;t sell your personal data.</p>
+        <p style={p}>To verify you&apos;re a student, personalize housing and community, connect you with other students, and operate the service. We don&apos;t sell your personal data.</p>
 
         <h2 style={h2}>What&apos;s visible to others</h2>
-        <p style={p}>Your profile (name, company, city, interests, bio, LinkedIn) is visible to other verified interns so you can connect. Your email and uploaded lease documents are <b>not</b> public.</p>
+        <p style={p}>Your profile is visible only to other verified students, and only if you leave &ldquo;Show my profile&rdquo; on. Landlords and visitors can&apos;t browse interns. Messages are visible only to the people in the conversation. A listing&apos;s map location is shown only as a general area; its exact address, a landlord&apos;s contact details, your email, and uploaded documents are <b>never</b> public.</p>
 
         <h2 style={h2}>Storage &amp; deletion</h2>
-        <p style={p}>Data is stored with our infrastructure providers (e.g. Supabase, Vercel). You can request deletion of your account and data by contacting us.</p>
+        <p style={p}>Data is stored with our infrastructure providers (Supabase for the database and files; the site is hosted on Cloudflare). Proof documents are deleted 30 days after we review them; we keep only the result. You can hide your profile at any time, and you can request deletion of your account and data by contacting us.</p>
 
         <h2 style={h2}>Contact</h2>
         <p style={p}>Questions about your data? Reach out to the InternNest team.</p>

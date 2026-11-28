@@ -1,124 +1,200 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import SiteNav from "@/components/SiteNav";
+import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { AccountKind, Profile, compatibility, getMyProfile, listPeople, myAccountKind } from "@/lib/profiles";
+import { messagePerson, report } from "@/lib/conversations";
+import { ACCENT, CITIES, DANGER, FONTS, SUCCESS, WARNING, button, card, chip, ghostButton, input, page } from "@/lib/brand";
 
-const ACCENT = "#6C63FF";
+const SCHEDULE: Record<string, string> = { early_bird: "🌅 Early bird", night_owl: "🌙 Night owl", flexible: "🔄 Flexible" };
+const SOCIAL: Record<string, string> = { quiet: "📚 Quiet", balanced: "⚖️ Balanced", social: "🎉 Social" };
+const fmtDate = (d: string | null) => (d ? new Date(d + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "");
 
-type Person = {
-  name: string; company: string; city: string;
-  school?: string; interests: string[]; linkedin?: string;
-};
-
-// Sample interns for the demo. Once Supabase is connected, this page queries the
-// real `profiles` table for interns at your company / city.
-const PEOPLE: Person[] = [
-  { name: "Maya Chen", company: "Meta", city: "San Francisco", school: "Stanford", interests: ["Hiking", "Coffee", "Tech"], linkedin: "linkedin.com/in/example" },
-  { name: "Diego Alvarez", company: "Meta", city: "San Francisco", school: "UT Austin", interests: ["Soccer", "Food"], linkedin: "linkedin.com/in/example" },
-  { name: "Priya Patel", company: "Google", city: "New York", school: "NYU", interests: ["Art", "Music", "Travel"], linkedin: "linkedin.com/in/example" },
-  { name: "Sam Okafor", company: "Google", city: "New York", school: "Georgia Tech", interests: ["Fitness", "Gaming"], linkedin: "linkedin.com/in/example" },
-  { name: "Emma Schultz", company: "Amazon", city: "Seattle", school: "UW", interests: ["Coffee", "Hiking", "Reading"], linkedin: "linkedin.com/in/example" },
-  { name: "Tyler Brooks", company: "Microsoft", city: "Seattle", school: "MIT", interests: ["Tech", "Sports"], linkedin: "linkedin.com/in/example" },
-  { name: "Anusha Rao", company: "Coca-Cola", city: "Atlanta", school: "Emory", interests: ["Food", "Music", "Fitness"], linkedin: "linkedin.com/in/example" },
-  { name: "Marcus Bell", company: "Bank of America", city: "Atlanta", school: "Georgia Tech", interests: ["Nightlife", "Sports"], linkedin: "linkedin.com/in/example" },
-  { name: "Lena Park", company: "McKinsey", city: "Chicago", school: "Northwestern", interests: ["Travel", "Reading"], linkedin: "linkedin.com/in/example" },
-  { name: "Owen Reed", company: "Snapchat", city: "Los Angeles", school: "UCLA", interests: ["Art", "Fitness", "Food"], linkedin: "linkedin.com/in/example" },
-];
-
-const page: React.CSSProperties = {
-  minHeight: "100vh", background: "#0A0A0F", color: "#fff",
-  fontFamily: "'DM Sans', sans-serif", padding: "40px 20px",
-  position: "relative", overflow: "hidden",
-};
-const chip: React.CSSProperties = {
-  padding: "4px 11px", borderRadius: 100, background: "rgba(255,255,255,0.06)",
-  color: "rgba(255,255,255,0.6)", fontSize: 12,
-};
-
-function PersonCard({ p }: { p: Person }) {
-  const initials = p.name.split(" ").map((n) => n[0]).slice(0, 2).join("").toUpperCase();
-  const url = p.linkedin ? (p.linkedin.startsWith("http") ? p.linkedin : `https://${p.linkedin}`) : null;
-  return (
-    <div style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 18, padding: 22 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-        <div style={{ width: 48, height: 48, borderRadius: "50%", background: `linear-gradient(135deg, ${ACCENT}, ${ACCENT}88)`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 17, fontWeight: 700, flexShrink: 0 }}>{initials}</div>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 20 }}>{p.name}</div>
-          <div style={{ fontSize: 13, color: "rgba(255,255,255,0.5)" }}>{p.company} intern · {p.city}{p.school ? ` · ${p.school}` : ""}</div>
-        </div>
-      </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 14 }}>
-        {p.interests.map((i) => <span key={i} style={chip}>{i}</span>)}
-      </div>
-      {url && (
-        <a href={url} target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: 14, padding: "8px 18px", borderRadius: 100, background: "#0A66C2", color: "#fff", textDecoration: "none", fontSize: 13, fontWeight: 600 }}>
-          in · Connect
-        </a>
-      )}
-    </div>
-  );
-}
-
-function Section({ title, people }: { title: string; people: Person[] }) {
-  if (people.length === 0) return null;
-  return (
-    <div style={{ marginTop: 28 }}>
-      <h2 style={{ fontSize: 14, fontWeight: 700, color: ACCENT, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 14 }}>{title}</h2>
-      <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))" }}>
-        {people.map((p) => <PersonCard key={p.name} p={p} />)}
-      </div>
-    </div>
-  );
-}
-
+// People & Roommates: verified students in a city, ranked by how well they'd fit as roommates.
 export default function ConnectPage() {
-  const [me, setMe] = useState<{ company?: string; city?: string; name?: string } | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const [state, setState] = useState<"loading" | "signed_out" | "not_verified" | "ready">("loading");
+  const [me, setMe] = useState<Profile | null>(null);
+  const [cityId, setCityId] = useState("sf");
+  const [people, setPeople] = useState<Profile[]>([]);
+  const [roommatesOnly, setRoommatesOnly] = useState(false);
+  const [sameCompany, setSameCompany] = useState(false);
+  const [query, setQuery] = useState("");
+  const [error, setError] = useState("");
+  const [composeTo, setComposeTo] = useState<Profile | null>(null);
 
   useEffect(() => {
-    try {
-      const s = localStorage.getItem("internnest_user");
-      if (s) setMe(JSON.parse(s));
-    } catch {}
-    setLoaded(true);
+    if (!isSupabaseConfigured || !supabase) { setState("signed_out"); return; }
+    (async () => {
+      const { data } = await supabase!.auth.getUser();
+      if (!data.user) { setState("signed_out"); return; }
+      const kind: AccountKind | null = await myAccountKind();
+      if (kind !== "student") { setState("not_verified"); return; }
+      const mine = await getMyProfile().catch(() => null);
+      setMe(mine);
+      if (mine?.city_id) setCityId(mine.city_id);
+      setState("ready");
+    })();
   }, []);
 
-  const company = me?.company?.trim().toLowerCase();
-  const city = me?.city?.trim().toLowerCase();
+  useEffect(() => {
+    if (state !== "ready") return;
+    listPeople(cityId).then(setPeople).catch((e) => setError(e.message));
+  }, [state, cityId]);
 
-  const atCompany = company ? PEOPLE.filter((p) => p.company.toLowerCase() === company) : [];
-  const inCity = city
-    ? PEOPLE.filter((p) => p.city.toLowerCase() === city && !atCompany.includes(p))
-    : [];
-  const others = PEOPLE.filter((p) => !atCompany.includes(p) && !inCity.includes(p));
+  const ranked = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return people
+      .filter((p) => !roommatesOnly || p.looking_for_roommate)
+      .filter((p) => !sameCompany || (me?.company && p.company?.toLowerCase() === me.company.toLowerCase()))
+      .filter((p) => !q || [p.display_name, p.school, p.company, ...p.interests].some((x) => x?.toLowerCase().includes(q)))
+      .map((p) => ({ p, match: me ? compatibility(me, p) : null }))
+      .sort((a, b) => (b.match?.score ?? 0) - (a.match?.score ?? 0));
+  }, [people, roommatesOnly, sameCompany, query, me]);
 
   return (
     <div style={page}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap');`}</style>
-      <div style={{ position: "fixed", top: "-15%", left: "-10%", width: 600, height: 600, borderRadius: "50%", background: `radial-gradient(circle, ${ACCENT}12, transparent 65%)`, pointerEvents: "none" }} />
-
-      <div style={{ position: "relative", zIndex: 1, maxWidth: 960, margin: "0 auto" }}>
-        <a href="/" style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, textDecoration: "none" }}>← Back to InternNest</a>
-        <h1 style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 38, fontWeight: 400, marginTop: 16 }}>Find your people</h1>
-        <p style={{ color: "rgba(255,255,255,0.55)", fontSize: 15, marginTop: 8, maxWidth: 560 }}>
-          Other verified interns — starting with your company and city. Connect before you even arrive.
+      <style>{FONTS}</style>
+      <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 20px 60px" }}>
+        <SiteNav active="Roommates" />
+        <h1 style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 40, fontWeight: 400 }}>Find your people</h1>
+        <p style={{ color: "rgba(255,255,255,0.55)", marginTop: 6, maxWidth: 620, lineHeight: 1.6 }}>
+          Verified students interning in your city, matched by dates, budget, office and vibe. Find a roommate or just someone to explore the city with.
         </p>
 
-        {!loaded ? null : !me ? (
-          <div style={{ marginTop: 30, padding: 28, borderRadius: 18, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)", textAlign: "center" }}>
-            <p style={{ color: "rgba(255,255,255,0.6)" }}>Create your profile so we can match you to interns at your company.</p>
-            <a href="/signup" style={{ display: "inline-block", marginTop: 16, padding: "12px 28px", borderRadius: 100, background: ACCENT, color: "#fff", textDecoration: "none", fontWeight: 600 }}>Sign up →</a>
-          </div>
-        ) : (
+        {state === "loading" && <p style={{ marginTop: 24, color: "rgba(255,255,255,0.5)" }}>Loading…</p>}
+        {state === "signed_out" && (
+          <Notice text="Sign up with your school email to meet other students." cta={["Sign up →", "/signup"]} />
+        )}
+        {state === "not_verified" && (
+          <Notice text="Only verified students can see other students. Sign up with your school (.edu) email to get verified." cta={["Back to housing", "/"]} />
+        )}
+
+        {state === "ready" && (
           <>
-            <Section title={me.company ? `Interns at ${me.company}` : "Interns"} people={atCompany} />
-            <Section title={me.city ? `Also in ${me.city}` : "In your city"} people={inCity} />
-            <Section title="More interns" people={others} />
-            <p style={{ marginTop: 30, fontSize: 12, color: "rgba(255,255,255,0.35)", textAlign: "center" }}>
-              Sample interns shown for now — real people appear here once accounts are connected (Supabase).
-            </p>
+            {!me && <Notice text="Fill in your profile (dates, budget, vibe) to see how well you'd match with each person." cta={["Complete profile →", "/profile"]} />}
+
+            <div style={{ ...card, marginTop: 20, display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
+              <select value={cityId} onChange={(e) => setCityId(e.target.value)} style={{ ...input, width: "auto", appearance: "none" }}>
+                {CITIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search school, company, interest…" style={{ ...input, flex: 1, minWidth: 200 }} />
+              <button onClick={() => setRoommatesOnly((v) => !v)} style={chip(roommatesOnly)}>🏠 Looking for roommates</button>
+              {me?.company && <button onClick={() => setSameCompany((v) => !v)} style={chip(sameCompany)}>🏢 Also at {me.company}</button>}
+            </div>
+
+            {error && <p style={{ color: DANGER, marginTop: 14 }}>{error}</p>}
+            {ranked.length === 0 && !error && (
+              <div style={{ ...card, marginTop: 20, textAlign: "center", padding: 40, borderStyle: "dashed" }}>
+                <div style={{ fontSize: 32 }}>🌱</div>
+                <p style={{ marginTop: 8, color: "rgba(255,255,255,0.6)" }}>No one here yet. Share InternNest with the interns at your company to get things started!</p>
+              </div>
+            )}
+
+            <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", marginTop: 20 }}>
+              {ranked.map(({ p, match }) => (
+                <PersonCard key={p.user_id} p={p} score={match?.score} reasons={match?.reasons ?? []} onSayHi={() => setComposeTo(p)} />
+              ))}
+            </div>
           </>
         )}
       </div>
+      {composeTo && <Composer to={composeTo} onClose={() => setComposeTo(null)} />}
+    </div>
+  );
+}
+
+function PersonCard({ p, score, reasons, onSayHi }: { p: Profile; score?: number; reasons: string[]; onSayHi: () => void }) {
+  const initials = (p.display_name || "?").split(" ").map((n) => n[0]).slice(0, 2).join("").toUpperCase();
+  const url = p.linkedin ? (p.linkedin.startsWith("http") ? p.linkedin : `https://${p.linkedin}`) : null;
+  return (
+    <div style={{ ...card, display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <div style={{ width: 48, height: 48, borderRadius: "50%", background: `linear-gradient(135deg, ${ACCENT}, ${ACCENT}88)`, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, flexShrink: 0 }}>{initials}</div>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 21 }}>{p.display_name}</div>
+          <div style={{ fontSize: 13, color: "rgba(255,255,255,0.55)" }}>
+            {[p.company && `${p.company} intern`, p.school].filter(Boolean).join(" · ")}
+          </div>
+        </div>
+        {score != null && score > 0 && (
+          <div style={{ textAlign: "center", flexShrink: 0 }}>
+            <div style={{ fontSize: 20, fontWeight: 800, color: score >= 75 ? SUCCESS : score >= 50 ? ACCENT : "rgba(255,255,255,0.6)" }}>{score}%</div>
+            <div style={{ fontSize: 10, color: "rgba(255,255,255,0.45)", textTransform: "uppercase", letterSpacing: "0.06em" }}>match</div>
+          </div>
+        )}
+      </div>
+
+      {(p.start_date || p.office_label) && (
+        <div style={{ fontSize: 13, color: "rgba(255,255,255,0.7)" }}>
+          {p.start_date && p.end_date && <>🗓️ {fmtDate(p.start_date)} – {fmtDate(p.end_date)}</>}
+          {p.office_label && <> · 🏢 {p.office_label}</>}
+        </div>
+      )}
+      {p.bio && <p style={{ fontSize: 14, color: "rgba(255,255,255,0.75)", lineHeight: 1.5 }}>{p.bio}</p>}
+
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        {p.looking_for_roommate && <Tag strong>🏠 Looking for a roommate{p.budget_max ? ` · up to $${p.budget_max}` : ""}</Tag>}
+        {p.schedule && <Tag>{SCHEDULE[p.schedule]}</Tag>}
+        {p.social && <Tag>{SOCIAL[p.social]}</Tag>}
+        {p.interests.slice(0, 5).map((i) => <Tag key={i}>{i}</Tag>)}
+      </div>
+      {reasons.length > 0 && <div style={{ fontSize: 12, color: SUCCESS }}>✓ {reasons.join(" · ")}</div>}
+
+      <div style={{ display: "flex", gap: 8, marginTop: "auto", paddingTop: 4 }}>
+        <button onClick={onSayHi} style={{ ...button, padding: "9px 18px", fontSize: 14 }}>👋 Say hi</button>
+        {url && <a href={url} target="_blank" rel="noopener noreferrer" style={{ ...ghostButton, textDecoration: "none", padding: "9px 14px" }}>LinkedIn ↗</a>}
+      </div>
+    </div>
+  );
+}
+
+function Composer({ to, onClose }: { to: Profile; onClose: () => void }) {
+  const [msg, setMsg] = useState(to.looking_for_roommate
+    ? `Hi ${to.display_name.split(" ")[0]}! I'm also looking for a roommate for my internship. Want to chat about it?`
+    : `Hi ${to.display_name.split(" ")[0]}! I'm interning in the same city this summer. Want to grab coffee sometime?`);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [reporting, setReporting] = useState(false);
+
+  const send = async () => {
+    setBusy(true); setError("");
+    const r = await messagePerson(to.user_id, msg);
+    setBusy(false);
+    if (r.ok) window.location.href = `/inbox?c=${r.conversationId}`;
+    else if (r.reason === "sign_in") window.location.href = "/signup";
+    else setError(r.message ?? "Couldn't send.");
+  };
+  const sendReport = async () => {
+    const reason = window.prompt("What's wrong with this profile?");
+    if (!reason) return;
+    try { await report(reason, { userId: to.user_id }); setReporting(true); } catch (e) { setError(e instanceof Error ? e.message : "Couldn't report."); }
+  };
+
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.65)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, zIndex: 50 }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ ...card, background: "#141420", maxWidth: 440, width: "100%" }}>
+        <div style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 24 }}>Message {to.display_name}</div>
+        <textarea value={msg} onChange={(e) => setMsg(e.target.value)} maxLength={2000} style={{ ...input, minHeight: 110, marginTop: 14, resize: "vertical" }} />
+        {error && <p style={{ color: DANGER, fontSize: 13, marginTop: 8 }}>{error}</p>}
+        <button onClick={send} disabled={busy || !msg.trim()} style={{ ...button, width: "100%", marginTop: 12, opacity: busy || !msg.trim() ? 0.6 : 1 }}>{busy ? "Sending…" : "Send"}</button>
+        <p style={{ fontSize: 12, color: "rgba(255,255,255,0.45)", marginTop: 10, textAlign: "center" }}>
+          ⚠️ Meet in public first, and never send money before seeing a place in person.{" "}
+          {reporting ? <span style={{ color: WARNING }}>Reported. Thank you.</span> : <button onClick={sendReport} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.5)", textDecoration: "underline", cursor: "pointer", fontSize: 12 }}>Report profile</button>}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function Tag({ children, strong }: { children: React.ReactNode; strong?: boolean }) {
+  return <span style={{ padding: "4px 10px", borderRadius: 100, fontSize: 12, background: strong ? `${ACCENT}22` : "rgba(255,255,255,0.06)", color: strong ? "#fff" : "rgba(255,255,255,0.65)" }}>{children}</span>;
+}
+function Notice({ text, cta }: { text: string; cta: [string, string] }) {
+  return (
+    <div style={{ ...card, marginTop: 20, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14, flexWrap: "wrap" }}>
+      <span style={{ color: "rgba(255,255,255,0.8)" }}>{text}</span>
+      <a href={cta[1]} style={{ ...button, textDecoration: "none", padding: "10px 20px", fontSize: 14 }}>{cta[0]}</a>
     </div>
   );
 }

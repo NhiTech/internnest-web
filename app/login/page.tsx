@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 
-const ACCENT = "#6C63FF";
+import { ACCENT } from "@/lib/brand";
 
 const page: React.CSSProperties = {
   minHeight: "100vh", background: "#0A0A0F", color: "#fff",
@@ -33,15 +33,16 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const eduOk = /\.edu\s*$/i.test(email.trim());
+  // Any account can log in (interns, and landlords with any email). What an account may do is decided by the database.
+  const eduOk = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
 
   const sendCode = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    if (!eduOk) { setError("Use your school's .edu email — students only."); return; }
+    if (!eduOk) { setError("Enter a valid email address."); return; }
     setBusy(true);
     if (isSupabaseConfigured && supabase) {
-      const { error } = await supabase.auth.signInWithOtp({ email: email.trim() });
+      const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: false } });
       setBusy(false);
       if (error) { setError(error.message); return; }
       setStep("code");
@@ -79,12 +80,12 @@ export default function LoginPage() {
           <>
             <h1 style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 34, fontWeight: 400, marginTop: 18 }}>Welcome back</h1>
             <p style={{ color: "rgba(255,255,255,0.5)", fontSize: 14, marginTop: 6, marginBottom: 24 }}>
-              Enter your <b>.edu</b> email — we&apos;ll send a 6-digit code.
+              Enter the email you signed up with. We&apos;ll send a 6-digit code.
             </p>
             <form onSubmit={sendCode} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              <div><label style={label}>School email (.edu)</label>
+              <div><label style={label}>Email</label>
                 <input required type="email" style={input} placeholder="you@university.edu" value={email} onChange={(e) => setEmail(e.target.value)} />
-                {email && !eduOk && <p style={{ color: "#f0b34a", fontSize: 12, marginTop: 6 }}>Students only — use your .edu email.</p>}</div>
+                {email && !eduOk && <p style={{ color: "#f0b34a", fontSize: 12, marginTop: 6 }}>Enter a valid email address.</p>}</div>
               {error && <p style={{ color: "#ff6b6b", fontSize: 13 }}>{error}</p>}
               <button type="submit" disabled={busy} style={{ marginTop: 6, padding: "14px", borderRadius: 100, border: "none", background: ACCENT, color: "#fff", fontSize: 15, fontWeight: 700, cursor: busy ? "not-allowed" : "pointer", opacity: busy ? 0.6 : 1 }}>
                 {busy ? "Sending…" : "Send code"}

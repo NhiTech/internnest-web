@@ -816,7 +816,7 @@ export const FALLBACK_CITIES: City[] = [
 ];
 
 export type Listing = {
-  id: number;
+  id: number | string; // numbers for built-in sample listings, uuids for listings stored in Supabase
   title: string;
   price: number;
   type: string;
@@ -831,6 +831,10 @@ export type Listing = {
   neighborhood?: string;
   lat?: number;
   lng?: number;
+  posterType?: string;
+  tourVideo?: string;
+  tourThumbnail?: string;
+  photo?: string;
 };
 
 export const FALLBACK_LISTINGS: Record<string, Listing[]> = {
@@ -955,11 +959,13 @@ export const FALLBACK_TRANSPORT: Record<string, TransportOption[]> = {
 };
 
 export type InterestGroup = {
+  id?: string; // set for real groups stored in Supabase
   name: string;
   members: number;
   emoji: string;
   category: string;
   link?: string;
+  example?: boolean; // built-in sample group
 };
 
 export const FALLBACK_INTEREST_GROUPS: Record<string, InterestGroup[]> = {

@@ -2,8 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import VerifyListing from "@/components/VerifyListing";
+import AddTour from "@/components/AddTour";
+import { MAX_PHOTOS, photoProblem, uploadListingPhotos } from "@/lib/listings";
+import { approximate, geocode } from "@/lib/geo";
 
-const ACCENT = "#6C63FF";
+import { ACCENT } from "@/lib/brand";
 const CITIES = [
   { id: "sf", name: "San Francisco" }, { id: "ny", name: "New York" },
   { id: "bos", name: "Boston" }, { id: "chi", name: "Chicago" },
@@ -40,12 +44,21 @@ export default function ListPage() {
   const [status, setStatus] = useState<"form" | "done">("form");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [listingId, setListingId] = useState<string | null>(null);
 
   const [f, setF] = useState({
     title: "", city: CITIES[0].id, neighborhood: "", size: SIZES[0],
     price: "", startDate: "", endDate: "", leaseType: "sublease", amenities: "",
-    landlordName: "", landlordContact: "",
+    landlordName: "", landlordContact: "", address: "", description: "",
   });
+  const [photos, setPhotos] = useState<File[]>([]);
+  const addPhotos = (list: FileList | null) => {
+    if (!list) return;
+    const picked = Array.from(list);
+    const bad = picked.map(photoProblem).filter(Boolean);
+    if (bad.length) setError(bad[0] as string);
+    setPhotos((prev) => [...prev, ...picked.filter((f) => !photoProblem(f))].slice(0, MAX_PHOTOS));
+  };
   const [attest1, setAttest1] = useState(false);
   const [attest2, setAttest2] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) =>
@@ -67,8 +80,8 @@ export default function ListPage() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    if (posterType === "intern" && !signedIn) {
-      window.location.href = "/signup";
+    if (!signedIn) {
+      window.location.href = posterType === "landlord" ? "/signup?role=landlord" : "/signup";
       return;
     }
     if (!attestOk) { setError("Please confirm the attestation(s) before posting."); return; }
@@ -79,8 +92,18 @@ export default function ListPage() {
     }
     setSending(true);
 
-    // display copy saved locally so it shows in the Housing tab immediately
-    try {
+    const cityName = CITIES.find((c) => c.id === f.city)?.name;
+    const found = f.address.trim() ? await geocode(f.address, cityName) : null;
+    if (f.address.trim() && !found) {
+      setSending(false);
+      setError("We couldn't find that address. Check the street and number, or add the zip code.");
+      return;
+    }
+    const area = found ? approximate(found) : null;
+
+    // Without a database (local demo), keep a copy in this browser so it shows in the Housing tab. With the database,
+    // the listing appears publicly only after review, so no local copy is shown.
+    if (!isSupabaseConfigured) try {
       const user = JSON.parse(localStorage.getItem("internnest_user") || "null");
       const local = JSON.parse(localStorage.getItem("internnest_local_listings") || "[]");
       local.push({
@@ -90,7 +113,7 @@ export default function ListPage() {
         amenities: f.amenities.split(",").map((a) => a.trim()).filter(Boolean),
         poster: posterType === "landlord" ? f.landlordName : (user?.name || "You"),
         posterCompany: posterType === "landlord" ? "Landlord" : (user?.company || ""),
-        posterType, verified: posterType === "intern",
+        posterType, verified: false,
         img: posterType === "landlord" ? "🏠" : "🎓",
         neighborhood: f.neighborhood || undefined,
       });
@@ -99,17 +122,27 @@ export default function ListPage() {
 
     if (isSupabaseConfigured && supabase) {
       try {
-        const { error: e3 } = await supabase.from("listings").insert({
+        const { data: inserted, error: e3 } = await supabase.from("listings").insert({
           owner_id: userId, city_id: f.city, title: f.title, neighborhood: f.neighborhood,
           type: f.size, price: parseInt(f.price) || 0, start_date: f.startDate, end_date: f.endDate,
           lease_type: f.leaseType, amenities: f.amenities.split(",").map((a) => a.trim()).filter(Boolean),
           poster_type: posterType,
           landlord_name: posterType === "landlord" ? f.landlordName : null,
-          landlord_contact: posterType === "landlord" ? f.landlordContact : null,
-          status: posterType === "landlord" ? "pending" : "pending",
-        });
-        setSending(false);
+          lat: area?.lat ?? null, lng: area?.lng ?? null,
+          description: f.description.trim() || null,
+          status: "pending",
+        }).select("id").single();
         if (e3) throw e3;
+        // The exact address and a landlord's contact are private: only the poster and the review team see them.
+        const { error: e4 } = await supabase.from("listing_private").insert({
+          listing_id: inserted.id,
+          address: f.address.trim() || null,
+          contact: posterType === "landlord" ? f.landlordContact : null,
+        });
+        if (e4) throw e4;
+        if (photos.length) await uploadListingPhotos(String(inserted.id), photos);
+        setSending(false);
+        setListingId(String(inserted.id));
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : "Upload error.");
         return;
@@ -149,6 +182,8 @@ export default function ListPage() {
                 ? "Thanks! Landlord listings are reviewed before they go public."
                 : "Thanks for helping fellow interns. We'll review and publish it shortly."}
             </p>
+            {listingId && <VerifyListing listingId={listingId} posterType={posterType} />}
+            {listingId && <AddTour listingId={listingId} />}
             <a href="/" style={{ display: "inline-block", marginTop: 22, padding: "13px 30px", borderRadius: 100, background: ACCENT, color: "#fff", fontWeight: 600, textDecoration: "none" }}>Back to listings →</a>
           </div>
         ) : (
@@ -163,9 +198,11 @@ export default function ListPage() {
               <Toggle v="landlord" emoji="🏠" labelText="I'm a landlord / property" />
             </div>
 
-            {posterType === "intern" && !signedIn && (
+            {!signedIn && (
               <div style={{ marginBottom: 16, padding: 14, borderRadius: 12, background: `${ACCENT}15`, border: `1px solid ${ACCENT}40`, fontSize: 13, color: "rgba(255,255,255,0.8)" }}>
-                🎓 Posting as an intern requires a verified <b>.edu</b> account. <a href="/signup" style={{ color: "#fff" }}>Sign up →</a>
+                {posterType === "intern"
+                  ? <>🎓 Posting a sublet needs a student account with your school (<b>.edu</b>) email. <a href="/signup" style={{ color: "#fff" }}>Sign up →</a></>
+                  : <>🏠 Landlords need an account too, so renters know who they&apos;re dealing with. <a href="/signup?role=landlord" style={{ color: "#fff" }}>Create a landlord account →</a></>}
               </div>
             )}
 
@@ -175,7 +212,8 @@ export default function ListPage() {
                   <div><label style={label}>Your name / company</label>
                     <input required style={input} placeholder="e.g. Bay Property Mgmt" value={f.landlordName} onChange={set("landlordName")} /></div>
                   <div><label style={label}>Contact (email or phone)</label>
-                    <input required style={input} placeholder="you@company.com" value={f.landlordContact} onChange={set("landlordContact")} /></div>
+                    <input required style={input} placeholder="you@company.com" value={f.landlordContact} onChange={set("landlordContact")} />
+                    <p style={{ fontSize: 12, color: "rgba(255,255,255,0.45)", marginTop: 6 }}>🔒 Only our review team sees this. Interns message you through InternNest.</p></div>
                 </div>
               )}
 
@@ -203,11 +241,41 @@ export default function ListPage() {
                   <input style={input} placeholder="e.g. Midtown" value={f.neighborhood} onChange={set("neighborhood")} /></div>
               </div>
 
+              <div><label style={label}>Street address</label>
+                <input required style={input} placeholder="e.g. 1200 Main St, Apt 4B" value={f.address} onChange={set("address")} />
+                <p style={{ fontSize: 12, color: "rgba(255,255,255,0.45)", marginTop: 6 }}>
+                  🔒 Private. Interns only see the general area on the map; you choose when to share the exact address.
+                </p></div>
+
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
                 <div><label style={label}>Price / month ($)</label>
                   <input required type="number" style={input} placeholder="2000" value={f.price} onChange={set("price")} /></div>
                 <div><label style={label}>Amenities (comma-separated)</label>
                   <input style={input} placeholder="WiFi, Furnished, Parking" value={f.amenities} onChange={set("amenities")} /></div>
+              </div>
+
+              <div><label style={label}>Description</label>
+                <textarea style={{ ...input, minHeight: 110, resize: "vertical" }} maxLength={2000} value={f.description}
+                  onChange={(e) => setF({ ...f, description: e.target.value })}
+                  placeholder="What's the place like? Who are the roommates? What's nearby? Anything interns should know (utilities, parking, quiet hours)?" />
+              </div>
+
+              <div><label style={label}>Photos (up to {MAX_PHOTOS})</label>
+                <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => addPhotos(e.target.files)}
+                  style={{ fontSize: 13, color: "rgba(255,255,255,0.7)" }} />
+                {photos.length > 0 && (
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                    {photos.map((file, i) => (
+                      <div key={i} style={{ position: "relative" }}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={URL.createObjectURL(file)} alt="" style={{ width: 84, height: 64, objectFit: "cover", borderRadius: 10 }} />
+                        <button type="button" onClick={() => setPhotos((all) => all.filter((_, j) => j !== i))} aria-label="Remove photo"
+                          style={{ position: "absolute", top: -6, right: -6, width: 22, height: 22, borderRadius: "50%", border: "none", background: "#000", color: "#fff", cursor: "pointer" }}>×</button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <p style={{ fontSize: 12, color: "rgba(255,255,255,0.45)", marginTop: 6 }}>Use your own photos of the place. Listings with real photos get far more messages.</p>
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
