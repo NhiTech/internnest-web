@@ -15,7 +15,8 @@ const env = (k: string) => Deno.env.get(k) ?? "";
 const PLANS = ["landlord", "plus", "pm"] as const;
 const INTERVALS = ["season", "year"] as const;
 const cors = {
-  "Access-Control-Allow-Origin": env("SITE_URL") || "*",
+  // Only the site may call this from a browser. Without SITE_URL set, no other site is allowed either.
+  "Access-Control-Allow-Origin": env("SITE_URL") || "https://internnest-web.pages.dev",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
@@ -44,8 +45,16 @@ Deno.serve(async (req) => {
   }
 
   const stripe = new Stripe(env("STRIPE_SECRET_KEY"));
+  // The idempotency key makes a double click reuse one customer instead of creating two.
   const customer = existing?.stripe_customer_id
-    ?? (await stripe.customers.create({ email: user.email, metadata: { user_id: user.id } })).id;
+    ?? (await stripe.customers.create({ email: user.email, metadata: { user_id: user.id } }, { idempotencyKey: `customer-${user.id}` })).id;
+
+  // The database only learns about a plan from the webhook, so also ask Stripe: a checkout finished moments ago may
+  // not be recorded yet.
+  const current = await stripe.subscriptions.list({ customer, status: "all", limit: 20 });
+  if (current.data.some((s) => ["active", "trialing", "past_due"].includes(s.status))) {
+    return reply({ error: "You already have a plan. Manage it from your profile." }, 409);
+  }
 
   // No charge until the free period ends. Stripe needs a trial end at least 48 hours away.
   const freeUntil = account?.free_until ? Date.parse(`${account.free_until}T23:59:59Z`) / 1000 : 0;

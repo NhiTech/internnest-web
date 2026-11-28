@@ -39,7 +39,8 @@ export const EMPTY_PROFILE: Omit<Profile, "user_id"> = {
   display_name: "", school: null, company: null, city_id: null, office_label: null, office_lat: null, office_lng: null,
   start_date: null, end_date: null, bio: null, linkedin: null, interests: [], skills: [], schedule: null, social: null,
   looking_for_roommate: false, budget_min: null, budget_max: null, neighborhoods: [], cleanliness: null, guests: null,
-  smoking: null, pets: null, roommate_gender_pref: null, discoverable: true,
+  // Hidden until the intern turns it on (matches the database default).
+  smoking: null, pets: null, roommate_gender_pref: null, discoverable: false,
 };
 
 export const INTERESTS = [

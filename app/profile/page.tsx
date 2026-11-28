@@ -265,7 +265,7 @@ export default function ProfilePage() {
                 <input type="checkbox" checked={p.discoverable} onChange={(e) => set("discoverable", e.target.checked)} />
                 Show my profile to other students
               </label>
-              <p style={{ fontSize: 12, color: "rgba(255,255,255,0.45)", marginTop: 6 }}>Only verified students can see profiles. Landlords and visitors can&apos;t.</p>
+              <p style={{ fontSize: 12, color: "rgba(255,255,255,0.45)", marginTop: 6 }}>Off by default. Turn it on to appear in roommate matches and so other interns can message you. Only verified students can see profiles; landlords and visitors can&apos;t.</p>
               <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 15, cursor: "pointer", marginTop: 12 }}>
                 <input type="checkbox" checked={p.email_notifications ?? true} onChange={(e) => set("email_notifications", e.target.checked)} />
                 Email me when I get a new message

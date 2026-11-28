@@ -8,13 +8,25 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const env = (k: string) => Deno.env.get(k) ?? "";
+
+// Compares the webhook secret in constant time, so response timing doesn't reveal how much of a guess was right.
+function secretMatches(given: string | null): boolean {
+  const expected = env("WEBHOOK_SECRET");
+  if (!expected || given === null) return false;
+  const a = new TextEncoder().encode(given);
+  const b = new TextEncoder().encode(expected);
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
 const QUIET_MINUTES = 15;
 
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
 Deno.serve(async (req) => {
-  if (req.headers.get("x-webhook-secret") !== env("WEBHOOK_SECRET") || !env("WEBHOOK_SECRET")) {
+  if (!secretMatches(req.headers.get("x-webhook-secret"))) {
     return new Response("forbidden", { status: 403 });
   }
   const payload = await req.json();

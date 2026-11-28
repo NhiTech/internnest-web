@@ -22,20 +22,47 @@ Deno.serve(async (req) => {
   }
   if (!event.type.startsWith("customer.subscription.")) return new Response("ignored");
 
-  const sub = event.data.object as Stripe.Subscription;
+  // Stripe can deliver events late, twice, or out of order, so the event's copy of the subscription may be stale (an
+  // old "active" arriving after "canceled"). Read the subscription as it is now and record that instead.
+  const eventSub = event.data.object as Stripe.Subscription;
+  let sub: Stripe.Subscription;
+  try {
+    sub = await stripe.subscriptions.retrieve(eventSub.id);
+  } catch {
+    return new Response("could not read subscription", { status: 500 }); // Stripe retries
+  }
   const { user_id, plan, interval } = sub.metadata ?? {};
   if (!user_id || !plan || !interval) return new Response("no metadata"); // not one of ours
+  const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
+  const live = ["active", "trialing", "past_due"];
+
+  // One plan per account. If two checkouts finished (two tabs, a double click), keep the older subscription and
+  // cancel the newer one while it's still in its free trial, before it's ever charged.
+  if (live.includes(sub.status)) {
+    const others = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 20 });
+    const older = others.data.find((o) => o.id !== sub.id && live.includes(o.status) && o.metadata?.user_id === user_id && o.created < sub.created);
+    if (older) {
+      if (sub.status === "trialing") await stripe.subscriptions.cancel(sub.id);
+      console.warn(`Duplicate subscription ${sub.id} for user ${user_id}; keeping ${older.id}.`);
+      return new Response("duplicate");
+    }
+  }
 
   const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+  // A canceled duplicate must not overwrite the account's real, live plan.
+  const { data: stored } = await db.from("subscriptions").select("stripe_subscription_id, status").eq("user_id", user_id).maybeSingle();
+  if (stored && stored.stripe_subscription_id !== sub.id && live.includes(stored.status) && !live.includes(sub.status)) {
+    return new Response("ignored: not the account's current plan");
+  }
   const periodEnd = (sub as unknown as { current_period_end?: number }).current_period_end
     ?? sub.items?.data?.[0]?.current_period_end;
   const { error } = await db.from("subscriptions").upsert({
     user_id,
-    stripe_customer_id: typeof sub.customer === "string" ? sub.customer : sub.customer.id,
+    stripe_customer_id: customerId,
     stripe_subscription_id: sub.id,
     plan,
     billing_interval: interval,
-    status: event.type === "customer.subscription.deleted" ? "canceled" : sub.status,
+    status: sub.status,
     current_period_end: periodEnd ? new Date(periodEnd * 1000).toISOString() : null,
     updated_at: new Date().toISOString(),
   });
