@@ -15,6 +15,8 @@ export type ListingRow = {
 const PHOTO_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 export const MAX_PHOTOS = 10;
 export const MAX_PHOTO_BYTES = 8 * 1024 * 1024; // matches the bucket
+/** Longest side of an uploaded photo. Big enough for a full-screen gallery, small enough to load fast. */
+const MAX_PHOTO_SIDE = 2048;
 
 export function photoProblem(file: File): string | null {
   if (!PHOTO_TYPES[file.type]) return `${file.name}: use JPG, PNG or WebP.`;
@@ -26,24 +28,83 @@ export function photoUrl(path: string): string {
   return supabase ? supabase.storage.from("listing-photos").getPublicUrl(path).data.publicUrl : "";
 }
 
-/** Uploads photos into the owner's folder and saves them on the listing, in order. Returns how many were saved. */
-export async function uploadListingPhotos(listingId: string, files: File[]): Promise<number> {
-  if (!supabase || files.length === 0) return 0;
+/**
+ * Resizes a photo to at most 2048 px and re-encodes it as JPEG in the browser. Drawing onto a canvas keeps only the
+ * pixels, so hidden metadata such as the GPS location the phone recorded is dropped, and large phone photos fit the
+ * bucket's size limit. If the browser can't decode the file (for example HEIC outside Safari), it's returned unchanged
+ * and the normal type and size checks apply.
+ */
+export async function preparePhoto(file: File): Promise<File> {
+  if (typeof createImageBitmap !== "function" || !file.type.startsWith("image/")) return file;
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch {
+    return file;
+  }
+  const scale = Math.min(1, MAX_PHOTO_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) { bitmap.close(); return file; }
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
+  if (!blob) return file;
+  return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+}
+
+export type PhotoUploadResult = { saved: number; failed: string[] };
+
+/**
+ * Adds photos to a listing after the ones it already has (up to 10 in all), in the order given. Each photo is resized
+ * and stripped of metadata first. Photos that can't be used or fail to upload are named in `failed`, not skipped
+ * silently.
+ */
+export async function uploadListingPhotos(listingId: string, files: File[]): Promise<PhotoUploadResult> {
+  const failed: string[] = [];
+  if (!supabase || files.length === 0) return { saved: 0, failed };
   const { data: auth } = await supabase.auth.getUser();
   const userId = auth.user?.id;
   if (!userId) throw new Error("Please sign in.");
+  const { data: row, error: readError } = await supabase.from("listings").select("photos").eq("id", listingId).single();
+  if (readError) throw new Error(readError.message);
+  const existing: string[] = row?.photos ?? [];
+  const room = MAX_PHOTOS - existing.length;
+  if (room <= 0) return { saved: 0, failed: files.map((f) => `${f.name}: this listing already has ${MAX_PHOTOS} photos.`) };
+  for (const f of files.slice(room)) failed.push(`${f.name}: only ${MAX_PHOTOS} photos per listing.`);
+
   const bucket = supabase.storage.from("listing-photos");
   const paths: string[] = [];
-  for (const file of files.slice(0, MAX_PHOTOS)) {
-    if (photoProblem(file)) continue;
+  for (const original of files.slice(0, room)) {
+    const file = await preparePhoto(original);
+    const problem = photoProblem(file);
+    if (problem) { failed.push(problem); continue; }
     const path = `${userId}/${listingId}/${crypto.randomUUID()}.${PHOTO_TYPES[file.type]}`;
     const { error } = await bucket.upload(path, file, { contentType: file.type, upsert: false });
-    if (!error) paths.push(path);
+    if (error) failed.push(`${original.name}: upload failed.`);
+    else paths.push(path);
   }
-  if (paths.length === 0) return 0;
-  const { error } = await supabase.from("listings").update({ photos: paths }).eq("id", listingId);
+  if (paths.length === 0) return { saved: 0, failed };
+  const { error } = await supabase.from("listings").update({ photos: [...existing, ...paths] }).eq("id", listingId);
   if (error) { await bucket.remove(paths); throw new Error(error.message); }
-  return paths.length;
+  return { saved: paths.length, failed };
+}
+
+/** Saves a new photo order. The first photo is the cover shown on the listing card. */
+export async function reorderListingPhotos(listingId: string, photos: string[]): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase.from("listings").update({ photos }).eq("id", listingId);
+  if (error) throw new Error(error.message);
+}
+
+/** Takes a photo off the listing, then deletes the file so it's no longer reachable. */
+export async function removeListingPhoto(listingId: string, photos: string[], path: string): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase.from("listings").update({ photos: photos.filter((p) => p !== path) }).eq("id", listingId);
+  if (error) throw new Error(error.message);
+  await supabase.storage.from("listing-photos").remove([path]);
 }
 
 export async function getListing(id: string): Promise<ListingRow | null> {

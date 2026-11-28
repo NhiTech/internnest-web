@@ -74,14 +74,15 @@ export async function getNeighborhoods(cityId: string): Promise<Neighborhood[]> 
 }
 
 export async function getListings(cityId: string): Promise<Listing[]> {
-  const fallback = FALLBACK_LISTINGS[cityId] ?? [];
-  if (!isSupabaseConfigured || !supabase) return fallback;
+  // The built-in samples are only for local development without a database. With the real database, a city with no
+  // listings (or a failed read) shows the empty state, never sample places that look real.
+  if (!isSupabaseConfigured || !supabase) return FALLBACK_LISTINGS[cityId] ?? [];
 
   try {
     const { data, error } = await supabase.from('listings').select('*').eq('city_id', cityId).eq('status', 'published');
     if (error) {
       console.warn(`Supabase getListings error for city ${cityId}:`, error.message);
-      return fallback;
+      return [];
     }
     
     // Places marked as taken stay on the owner's profile but leave the public list.
@@ -109,7 +110,7 @@ export async function getListings(cityId: string): Promise<Listing[]> {
     }));
   } catch (err) {
     console.warn(`Failed to fetch listings for city ${cityId}:`, err);
-    return fallback;
+    return [];
   }
 }
 

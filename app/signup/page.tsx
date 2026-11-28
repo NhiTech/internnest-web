@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { claimRememberedReferral, rememberReferral } from "@/lib/billing";
+import { myAccountKind } from "@/lib/profiles";
 
 import { ACCENT } from "@/lib/brand";
 const CITIES = [
@@ -45,6 +46,9 @@ export default function SignupPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [code, setCode] = useState("");
+  // What the database decided for this email: only school emails become verified students.
+  const [verifiedStudent, setVerifiedStudent] = useState(true);
+  const [resent, setResent] = useState(false);
   const [f, setF] = useState({
     name: "", email: "", school: "", city: CITIES[0],
     company: "", startDate: "", endDate: "", budget: "", bio: "", linkedin: "",
@@ -96,6 +100,7 @@ export default function SignupPage() {
       setBusy(false);
       if (error) { setError("Invalid or expired code — try again."); return; }
       await claimRememberedReferral();
+      if (role === "intern") setVerifiedStudent((await myAccountKind()) === "student");
       setStatus("done");
     } else {
       setBusy(false);
@@ -116,11 +121,13 @@ export default function SignupPage() {
         {status === "done" || status === "stub" ? (
           <div style={{ textAlign: "center", paddingTop: 24 }}>
             <div style={{ fontSize: 40 }}>🪺</div>
-            <h1 style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 30, fontWeight: 400, marginTop: 10 }}>{role === "landlord" ? "Welcome!" : "You're in!"}</h1>
+            <h1 style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 30, fontWeight: 400, marginTop: 10 }}>{role === "landlord" ? "Welcome!" : verifiedStudent ? "You're in!" : "Almost there"}</h1>
             <p style={{ color: "rgba(255,255,255,0.55)", fontSize: 15, marginTop: 10, lineHeight: 1.6 }}>
               {role === "landlord"
                 ? "Your account is set up. Post a listing and upload proof of ownership to get verified."
-                : "Your intern profile is set up. Welcome to InternNest."}
+                : verifiedStudent
+                  ? "Your intern profile is set up. Welcome to InternNest."
+                  : `We couldn't verify ${emailDomain} as a school email. You can still browse listings, but to message posters and meet other interns, sign up with your school email.`}
             </p>
             <a href="/profile?welcome=1" style={{ display: "inline-block", marginTop: 22, padding: "13px 30px", borderRadius: 100, background: ACCENT, color: "#fff", fontWeight: 600, textDecoration: "none" }}>Set up your profile →</a>
           </div>
@@ -131,10 +138,18 @@ export default function SignupPage() {
               We sent a 6-digit code to <b>{f.email}</b>. Enter it to confirm it&apos;s you.
             </p>
             <form onSubmit={verify} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              <input required inputMode="numeric" style={{ ...input, textAlign: "center", fontSize: 24, letterSpacing: 8 }} placeholder="000000" value={code} onChange={(e) => setCode(e.target.value)} />
+              <input required inputMode="numeric" autoComplete="one-time-code" maxLength={6} aria-label="6-digit code" style={{ ...input, textAlign: "center", fontSize: 24, letterSpacing: 8 }} placeholder="000000" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
               {error && <p style={{ color: "#ff6b6b", fontSize: 13 }}>{error}</p>}
               <button type="submit" disabled={busy} style={{ padding: "14px", borderRadius: 100, border: "none", background: ACCENT, color: "#fff", fontSize: 15, fontWeight: 700, cursor: busy ? "not-allowed" : "pointer", opacity: busy ? 0.6 : 1 }}>
                 {busy ? "Verifying…" : "Verify & create account"}
+              </button>
+              <button type="button" disabled={busy || resent} onClick={async () => {
+                if (!supabase) return;
+                setError("");
+                const { error } = await supabase.auth.signInWithOtp({ email: f.email.trim(), options: { data: { ...f, interests, role } } });
+                if (error) setError(error.message); else setResent(true);
+              }} style={{ background: "none", border: "none", color: ACCENT, fontSize: 13, cursor: resent ? "default" : "pointer", opacity: resent ? 0.6 : 1 }}>
+                {resent ? "New code sent" : "Resend code"}
               </button>
               <button type="button" onClick={() => setStatus("form")} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.45)", fontSize: 13, cursor: "pointer" }}>← Edit details</button>
             </form>
@@ -221,6 +236,9 @@ export default function SignupPage() {
               <button type="submit" disabled={busy} style={{ marginTop: 6, padding: "14px", borderRadius: 100, border: "none", background: ACCENT, color: "#fff", fontSize: 15, fontWeight: 700, cursor: busy ? "not-allowed" : "pointer", opacity: busy ? 0.6 : 1, boxShadow: `0 4px 24px ${ACCENT}40` }}>
                 {busy ? "Sending code…" : "Create account"}
               </button>
+              <p style={{ textAlign: "center", fontSize: 12, color: "rgba(255,255,255,0.4)" }}>
+                By creating an account, you agree to our <a href="/terms" style={{ color: ACCENT, textDecoration: "none" }}>Terms</a> and <a href="/privacy" style={{ color: ACCENT, textDecoration: "none" }}>Privacy Policy</a>.
+              </p>
               <p style={{ textAlign: "center", fontSize: 13, color: "rgba(255,255,255,0.45)" }}>
                 Already have an account? <a href="/login" style={{ color: ACCENT, textDecoration: "none" }}>Log in</a>
               </p>

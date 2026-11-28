@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import VerifyListing from "@/components/VerifyListing";
 import AddTour from "@/components/AddTour";
+import ListingPhotos from "@/components/ListingPhotos";
 import { ListingRow, myListings, removeListing, setAvailable } from "@/lib/listings";
 import { ACCENT, DANGER, SUCCESS, WARNING, card, ghostButton } from "@/lib/brand";
 
@@ -19,6 +20,7 @@ const LEVEL = ["Not checked", "Poster verified", "Address verified", "Sublease a
 export default function MyListings() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [photosOpen, setPhotosOpen] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   const load = () => myListings().then(setRows).catch((e) => setError(e.message));
@@ -61,10 +63,12 @@ export default function MyListings() {
             {r.status !== "removed" && (
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
                 <button onClick={() => act(() => setAvailable(r.id, !r.is_available))} style={small}>{r.is_available ? "Mark as taken" : "Reopen"}</button>
+                <button onClick={() => setPhotosOpen(photosOpen === r.id ? null : r.id)} style={small}>{photosOpen === r.id ? "Done with photos" : "Photos"}</button>
                 <button onClick={() => setOpen(open === r.id ? null : r.id)} style={small}>{open === r.id ? "Close" : "Verify & add tour"}</button>
                 <button onClick={() => { if (window.confirm("Remove this listing? Interns won't see it anymore.")) act(() => removeListing(r.id)); }} style={{ ...small, color: DANGER, borderColor: `${DANGER}55` }}>Remove</button>
               </div>
             )}
+            {photosOpen === r.id && <ListingPhotos listingId={r.id} photos={r.photos} onChanged={load} />}
             {open === r.id && (
               <>
                 {r.verification_level < 2 && <VerifyListing listingId={r.id} posterType={r.poster_type === "landlord" ? "landlord" : "intern"} />}

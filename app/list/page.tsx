@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import VerifyListing from "@/components/VerifyListing";
 import AddTour from "@/components/AddTour";
-import { MAX_PHOTOS, photoProblem, uploadListingPhotos } from "@/lib/listings";
+import { MAX_PHOTOS, photoProblem, preparePhoto, uploadListingPhotos } from "@/lib/listings";
 import { approximate, geocode } from "@/lib/geo";
 
 import { ACCENT } from "@/lib/brand";
@@ -45,6 +45,8 @@ export default function ListPage() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [listingId, setListingId] = useState<string | null>(null);
+  // Set when the listing was saved but a later step (private details, photos) failed: it must not be posted again.
+  const [saveWarning, setSaveWarning] = useState("");
 
   const [f, setF] = useState({
     title: "", city: CITIES[0].id, neighborhood: "", size: SIZES[0],
@@ -52,9 +54,10 @@ export default function ListPage() {
     landlordName: "", landlordContact: "", address: "", description: "",
   });
   const [photos, setPhotos] = useState<File[]>([]);
-  const addPhotos = (list: FileList | null) => {
+  // Photos are resized and stripped of location data as they're picked, so problems show up before posting.
+  const addPhotos = async (list: FileList | null) => {
     if (!list) return;
-    const picked = Array.from(list);
+    const picked = await Promise.all(Array.from(list).map(preparePhoto));
     const bad = picked.map(photoProblem).filter(Boolean);
     if (bad.length) setError(bad[0] as string);
     setPhotos((prev) => [...prev, ...picked.filter((f) => !photoProblem(f))].slice(0, MAX_PHOTOS));
@@ -86,6 +89,8 @@ export default function ListPage() {
     }
     if (!attestOk) { setError("Please confirm the attestation(s) before posting."); return; }
     if (!f.startDate || !f.endDate) { setError("Available-from and until dates are required."); return; }
+    if (f.endDate <= f.startDate) { setError("The \"until\" date must be after the \"from\" date."); return; }
+    if (!(parseInt(f.price) > 0)) { setError("Please enter a monthly price above $0."); return; }
     if (posterType === "landlord" && (!f.landlordName || !f.landlordContact)) {
       setError("Landlords: please add your name and a contact email/phone.");
       return;
@@ -121,18 +126,25 @@ export default function ListPage() {
     } catch {}
 
     if (isSupabaseConfigured && supabase) {
+      const { data: inserted, error: e3 } = await supabase.from("listings").insert({
+        owner_id: userId, city_id: f.city, title: f.title, neighborhood: f.neighborhood,
+        type: f.size, price: parseInt(f.price) || 0, start_date: f.startDate, end_date: f.endDate,
+        lease_type: f.leaseType, amenities: f.amenities.split(",").map((a) => a.trim()).filter(Boolean),
+        poster_type: posterType,
+        landlord_name: posterType === "landlord" ? f.landlordName : null,
+        lat: area?.lat ?? null, lng: area?.lng ?? null,
+        description: f.description.trim() || null,
+        status: "pending",
+      }).select("id").single();
+      if (e3 || !inserted) {
+        setSending(false);
+        setError(e3?.message ?? "We couldn't save your listing. Please try again.");
+        return;
+      }
+      // From here the listing exists, so a failure below must not send the poster back to the form (posting again would
+      // make a duplicate). They finish the rest from the success screen or their profile.
+      setListingId(String(inserted.id));
       try {
-        const { data: inserted, error: e3 } = await supabase.from("listings").insert({
-          owner_id: userId, city_id: f.city, title: f.title, neighborhood: f.neighborhood,
-          type: f.size, price: parseInt(f.price) || 0, start_date: f.startDate, end_date: f.endDate,
-          lease_type: f.leaseType, amenities: f.amenities.split(",").map((a) => a.trim()).filter(Boolean),
-          poster_type: posterType,
-          landlord_name: posterType === "landlord" ? f.landlordName : null,
-          lat: area?.lat ?? null, lng: area?.lng ?? null,
-          description: f.description.trim() || null,
-          status: "pending",
-        }).select("id").single();
-        if (e3) throw e3;
         // The exact address and a landlord's contact are private: only the poster and the review team see them.
         const { error: e4 } = await supabase.from("listing_private").insert({
           listing_id: inserted.id,
@@ -140,13 +152,14 @@ export default function ListPage() {
           contact: posterType === "landlord" ? f.landlordContact : null,
         });
         if (e4) throw e4;
-        if (photos.length) await uploadListingPhotos(String(inserted.id), photos);
-        setSending(false);
-        setListingId(String(inserted.id));
-      } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : "Upload error.");
-        return;
+        if (photos.length) {
+          const { failed } = await uploadListingPhotos(String(inserted.id), photos);
+          if (failed.length) throw new Error(failed[0]);
+        }
+      } catch {
+        setSaveWarning("Your listing was saved, but not everything uploaded. Please don't post it again. You can add photos from your profile, under My listings → Photos.");
       }
+      setSending(false);
     } else {
       setSending(false);
     }
@@ -182,6 +195,7 @@ export default function ListPage() {
                 ? "Thanks! Landlord listings are reviewed before they go public."
                 : "Thanks for helping fellow interns. We'll review and publish it shortly."}
             </p>
+            {saveWarning && <p role="alert" style={{ color: "#f0b34a", fontSize: 14, marginTop: 12 }}>{saveWarning}</p>}
             {listingId && <VerifyListing listingId={listingId} posterType={posterType} />}
             {listingId && <AddTour listingId={listingId} />}
             <a href="/" style={{ display: "inline-block", marginTop: 22, padding: "13px 30px", borderRadius: 100, background: ACCENT, color: "#fff", fontWeight: 600, textDecoration: "none" }}>Back to listings →</a>
@@ -261,7 +275,7 @@ export default function ListPage() {
               </div>
 
               <div><label style={label}>Photos (up to {MAX_PHOTOS})</label>
-                <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => addPhotos(e.target.files)}
+                <input type="file" accept="image/*" multiple onChange={(e) => addPhotos(e.target.files)}
                   style={{ fontSize: 13, color: "rgba(255,255,255,0.7)" }} />
                 {photos.length > 0 && (
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>

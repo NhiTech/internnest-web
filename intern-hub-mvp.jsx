@@ -15,7 +15,7 @@ import { getCities, getListings, getTransport, getInterestGroups } from "./lib/d
 import { OFFICES, RADIUS_CHOICES_MILES } from "./lib/offices";
 import { estimateCommute, bestCommuteLabel, formatMiles, directionsUrl, geocode, milesBetween } from "./lib/geo";
 import { messageListingOwner, canMessageListing, QUICK_QUESTIONS } from "./lib/conversations";
-import { supabase } from "./lib/supabase";
+import { supabase, isSupabaseConfigured } from "./lib/supabase";
 import { myAccountKind } from "./lib/profiles";
 import WaitlistForm from "./components/WaitlistForm";
 import { loadSaved, setSaved } from "./lib/listings";
@@ -540,7 +540,8 @@ const GroupCard = ({ g, index, cityColor, joined, onJoin }) => (
 
 export default function InternHub() {
   const [citiesData, setCitiesData] = useState(CITIES);
-  const [listingsData, setListingsData] = useState(LISTINGS);
+  // Sample listings only without a database (local development). Live, a city starts empty until its real listings load.
+  const [listingsData, setListingsData] = useState(isSupabaseConfigured ? {} : LISTINGS);
   const [transportData, setTransportData] = useState(TRANSPORT);
   const [interestGroupsData, setInterestGroupsData] = useState(INTEREST_GROUPS);
 
@@ -565,7 +566,7 @@ export default function InternHub() {
       const tData = await getTransport(cid);
       const gData = await getInterestGroups(cid);
 
-      setListingsData(prev => ({ ...prev, [cid]: lData.length > 0 ? lData : prev[cid] }));
+      setListingsData(prev => ({ ...prev, [cid]: lData }));
       setTransportData(prev => ({ ...prev, [cid]: tData.length > 0 ? tData : prev[cid] }));
       setInterestGroupsData(prev => ({ ...prev, [cid]: gData.length > 0 ? gData : prev[cid] }));
     }
@@ -1002,7 +1003,7 @@ export default function InternHub() {
           </form>
           {heroError && <div style={{ marginTop: 10, fontSize: 13, color: "#f0b34a" }}>{heroError}</div>}
           <div style={{ display: "flex", justifyContent: "center", gap: 18, flexWrap: "wrap", marginTop: 22, fontSize: 13, color: "var(--text-muted)", fontFamily: "'DM Sans', sans-serif" }}>
-            <span>✓ Every poster verified</span>
+            <span>✓ Every listing reviewed</span>
             <span>🔒 Addresses stay private</span>
             <span>🗺️ Sorted by your commute</span>
             <span>🤝 Roommates who fit</span>
