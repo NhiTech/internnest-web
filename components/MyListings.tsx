@@ -5,6 +5,7 @@ import VerifyListing from "@/components/VerifyListing";
 import AddTour from "@/components/AddTour";
 import ListingPhotos from "@/components/ListingPhotos";
 import { ListingRow, myListings, removeListing, setAvailable } from "@/lib/listings";
+import { removeTour } from "@/lib/videoTour";
 import { ACCENT, DANGER, SUCCESS, WARNING, card, ghostButton } from "@/lib/brand";
 
 type Row = ListingRow & { saves: number; conversations: number };
@@ -64,7 +65,7 @@ export default function MyListings() {
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
                 <button onClick={() => act(() => setAvailable(r.id, !r.is_available))} style={small}>{r.is_available ? "Mark as taken" : "Reopen"}</button>
                 <button onClick={() => setPhotosOpen(photosOpen === r.id ? null : r.id)} style={small}>{photosOpen === r.id ? "Done with photos" : "Photos"}</button>
-                <button onClick={() => setOpen(open === r.id ? null : r.id)} style={small}>{open === r.id ? "Close" : "Verify & add tour"}</button>
+                <button onClick={() => setOpen(open === r.id ? null : r.id)} style={small}>{open === r.id ? "Close" : r.tour_video ? "Verify & tour" : "Verify & add tour"}</button>
                 <button onClick={() => { if (window.confirm("Remove this listing? Interns won't see it anymore.")) act(() => removeListing(r.id)); }} style={{ ...small, color: DANGER, borderColor: `${DANGER}55` }}>Remove</button>
               </div>
             )}
@@ -72,7 +73,11 @@ export default function MyListings() {
             {open === r.id && (
               <>
                 {r.verification_level < 2 && <VerifyListing listingId={r.id} posterType={r.poster_type === "landlord" ? "landlord" : "intern"} />}
-                {!r.tour_video && <AddTour listingId={r.id} />}
+                <AddTour listingId={r.id} replacing={!!r.tour_video} onDone={load} />
+                {r.tour_video && (
+                  <button onClick={() => { if (window.confirm("Remove the video tour from this listing?")) act(() => removeTour(r.id)); }}
+                    style={{ ...small, marginTop: 10, color: DANGER, borderColor: `${DANGER}55` }}>Remove tour</button>
+                )}
               </>
             )}
           </div>

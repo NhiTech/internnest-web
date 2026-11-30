@@ -252,13 +252,17 @@ const ListingCard = ({ listing, cityColor, index, isHighlighted, onSelect, isSav
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
       <div style={{ display: "flex", gap: 14, alignItems: "center", flex: 1, minWidth: 0 }}>
         <div style={{
-          width: listing.photo ? 72 : 52, height: 52, borderRadius: 14, background: `${cityColor}20`, overflow: "hidden",
-          display: "flex", alignItems: "center", justifyContent: "center", fontSize: 26, flexShrink: 0,
+          width: listing.photo || listing.tourThumbnail ? 72 : 52, height: 52, borderRadius: 14, background: `${cityColor}20`, overflow: "hidden",
+          display: "flex", alignItems: "center", justifyContent: "center", fontSize: 26, flexShrink: 0, position: "relative",
         }}>
-          {listing.photo
+          {listing.photo || listing.tourThumbnail
+            // A photo first; without one, the tour's thumbnail with a play mark.
             // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={listing.photo} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: 14 }} />
+            ? <img src={listing.photo || listing.tourThumbnail} alt={`${listing.photo ? "Photo" : "Video tour"} of ${listing.title}`} style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: 14 }} />
             : listing.img}
+          {!listing.photo && listing.tourThumbnail && (
+            <span aria-hidden="true" style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: 18, textShadow: "0 1px 4px rgba(0,0,0,0.6)" }}>▶</span>
+          )}
         </div>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 19, color: "var(--text)" }}>
@@ -402,7 +406,7 @@ const ListingCard = ({ listing, cityColor, index, isHighlighted, onSelect, isSav
             ▶ Tour
           </a>
         )}
-        {listing.link && (
+        {listing.link && /^https:\/\//i.test(listing.link) && (
           <a
             href={listing.link}
             target="_blank"
@@ -513,7 +517,7 @@ const GroupCard = ({ g, index, cityColor, joined, onJoin }) => (
       </button>
     ) : g.id && joined && !g.link ? (
       <span style={{ fontSize: 13, fontWeight: 600, color: cityColor, fontFamily: "'DM Sans', sans-serif" }}>✓ Joined</span>
-    ) : g.link && (!g.id || joined) ? (
+    ) : g.link && /^https:\/\//i.test(g.link) && (!g.id || joined) ? (
       <a
         href={g.link}
         target="_blank"

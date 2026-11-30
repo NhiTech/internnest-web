@@ -38,8 +38,19 @@ private func report(seconds: Double = 60, width: Int = 1920, height: Int = 1080,
     #expect(checks[0].message.contains("ProRes"))
 }
 
-@Test func hugeFilesAreBlocked() {
-    #expect(!TourSpec.standard.isUploadable(report(bytes: 600 * 1024 * 1024)))
+@Test func bigPhoneVideosAreAllowedButAbsurdFilesAreBlocked() {
+    // A 2-minute 4K60 iPhone clip is about 800 MB. It's re-encoded anyway, so it must not be blocked.
+    #expect(TourSpec.standard.isUploadable(report(bytes: 800 * 1024 * 1024)))
+    #expect(!TourSpec.standard.isUploadable(report(bytes: 5 * 1024 * 1024 * 1024)))
+}
+
+@Test func anUnreadableDurationIsBlocked() {
+    // NaN fails every comparison, so without its own rule an unreadable video would pass all of them.
+    for seconds in [Double.nan, 0, -1, .infinity] {
+        let checks = TourSpec.standard.check(report(seconds: seconds))
+        #expect(checks.count == 1)
+        #expect(checks.first?.severity == .blocker)
+    }
 }
 
 @Test func silentToursGetATip() {

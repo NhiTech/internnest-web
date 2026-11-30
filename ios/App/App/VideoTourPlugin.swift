@@ -13,9 +13,32 @@ public class VideoTourPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControlle
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "pickVideo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "prepareTour", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "discard", returnType: CAPPluginReturnPromise),
     ]
 
     private var pendingPick: CAPPluginCall?
+    private static let tmp = FileManager.default.temporaryDirectory.standardizedFileURL
+
+    /// Files from runs the app never finished (closed mid-upload, crashed) are swept when the plugin loads.
+    override public func load() {
+        let old = Date().addingTimeInterval(-24 * 3600)
+        let items = (try? FileManager.default.contentsOfDirectory(at: Self.tmp, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        for item in items where Self.isOurs(item) {
+            let modified = (try? item.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            if modified < old { try? FileManager.default.removeItem(at: item) }
+        }
+    }
+
+    /// Only files this plugin made: a picked copy (picked-…) or a prepared tour folder (tour-…), directly in tmp or,
+    /// for a prepared tour's files, one level down.
+    private static func isOurs(_ url: URL) -> Bool {
+        let u = url.standardizedFileURL
+        let parent = u.deletingLastPathComponent().standardizedFileURL
+        if parent.path == tmp.path {
+            return u.lastPathComponent.hasPrefix("picked-") || u.lastPathComponent.hasPrefix("tour-")
+        }
+        return parent.deletingLastPathComponent().standardizedFileURL.path == tmp.path && parent.lastPathComponent.hasPrefix("tour-")
+    }
 
     /// Opens the photo library for one video and returns it with its report and the rule checks.
     @objc func pickVideo(_ call: CAPPluginCall) {
@@ -26,6 +49,8 @@ public class VideoTourPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControlle
             config.preferredAssetRepresentationMode = .current // don't transcode while picking; we compress later
             let picker = PHPickerViewController(configuration: config)
             picker.delegate = self
+            // Only one picker at a time: settle an earlier call instead of leaving its promise waiting forever.
+            self.pendingPick?.resolve(["cancelled": true])
             self.pendingPick = call
             self.bridge?.viewController?.present(picker, animated: true)
         }
@@ -77,8 +102,8 @@ public class VideoTourPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControlle
             return
         }
         let source = URL(fileURLWithPath: path)
-        // Only files this plugin put in the temporary folder can be prepared.
-        guard source.standardizedFileURL.path.hasPrefix(FileManager.default.temporaryDirectory.standardizedFileURL.path) else {
+        // Only a copy this plugin picked can be prepared.
+        guard Self.isOurs(source), source.lastPathComponent.hasPrefix("picked-") else {
             call.reject("Pick the video again.")
             return
         }
@@ -89,8 +114,9 @@ public class VideoTourPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControlle
                     call.reject("This video doesn't meet the tour rules.")
                     return
                 }
+                // The picked copy is kept until the web side calls discard after a successful upload, so a failed
+                // upload can be retried without picking again.
                 let prepared = try await VideoTourKit.prepareTour(from: source)
-                try? FileManager.default.removeItem(at: source)
                 call.resolve([
                     "videoPath": prepared.videoURL.path,
                     "thumbnailPath": prepared.thumbnailURL.path,
@@ -100,6 +126,20 @@ public class VideoTourPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControlle
                 call.reject(error.localizedDescription, nil, error)
             }
         }
+    }
+
+    /// Deletes picked copies and prepared tours once they're uploaded or abandoned. Other paths are ignored.
+    @objc func discard(_ call: CAPPluginCall) {
+        let paths = call.getArray("paths", String.self) ?? []
+        for path in paths {
+            let url = URL(fileURLWithPath: path)
+            guard Self.isOurs(url) else { continue }
+            // A prepared tour's files live in their own tour-… folder: remove the whole folder.
+            let parent = url.deletingLastPathComponent()
+            let target = parent.lastPathComponent.hasPrefix("tour-") ? parent : url
+            try? FileManager.default.removeItem(at: target)
+        }
+        call.resolve()
     }
 
     private static func json(_ r: VideoReport) -> [String: Any] {

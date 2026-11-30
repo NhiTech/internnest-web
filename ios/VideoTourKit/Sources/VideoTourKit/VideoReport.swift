@@ -41,12 +41,15 @@ public enum VideoTourError: Error, LocalizedError, Equatable {
     case noVideoTrack
     case exportFailed(String)
     case cannotWriteThumbnail
+    case tooLargeAfterCompression(limit: Int64)
 
     public var errorDescription: String? {
         switch self {
         case .noVideoTrack: return "This file has no video."
         case .exportFailed(let reason): return "Couldn't prepare the video: \(reason)"
         case .cannotWriteThumbnail: return "Couldn't create a thumbnail."
+        case .tooLargeAfterCompression(let limit):
+            return "Even compressed, this tour is over \(formatBytes(limit)). Try a shorter video (under about 90 seconds)."
         }
     }
 }

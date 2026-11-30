@@ -240,7 +240,7 @@ export default function ApartmentMap({ listings, cityColor, darkMode, cityId, on
                       🏢 {l.commute.miles < 10 ? l.commute.miles.toFixed(1) : Math.round(l.commute.miles)} mi · ~{l.commute.transitMin} min transit
                     </div>
                   )}
-                  {l.link && (
+                  {l.link && /^https:\/\//i.test(l.link) && (
                     <a href={l.link} target="_blank" rel="noopener noreferrer"
                       style={{ display: "inline-block", marginTop: 8, fontSize: 12, color: cityColor, fontWeight: 600, textDecoration: "none" }}>
                       View listing ↗

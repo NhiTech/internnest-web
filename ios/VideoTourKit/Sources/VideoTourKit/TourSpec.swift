@@ -6,7 +6,11 @@ public struct TourSpec: Sendable {
     public var minSeconds: Double = 10
     public var maxSeconds: Double = 120
     public var minShortSide: Int = 720
-    public var maxFileBytes: Int64 = 500 * 1024 * 1024
+    /// A sanity limit on the picked file. It's re-encoded anyway, so this only stops files no phone tour should be
+    /// (a 2-minute 4K60 iPhone video is about 800 MB, well under it).
+    public var maxSourceBytes: Int64 = 4 * 1024 * 1024 * 1024
+    /// The most the prepared MP4 may be: the listing-tours storage bucket's limit.
+    public var maxUploadBytes: Int64 = 200 * 1024 * 1024
     public var allowedCodecs: Set<String> = ["avc1", "hvc1", "hev1"]
 
     public init() {}
@@ -24,6 +28,10 @@ extension TourSpec {
     /// Everything about the video that breaks a rule. An empty list means it's ready to prepare and upload.
     public func check(_ report: VideoReport) -> [TourCheck] {
         var out: [TourCheck] = []
+        // A missing or unreadable duration (NaN or 0) would slip past every comparison below.
+        guard report.durationSeconds.isFinite, report.durationSeconds > 0 else {
+            return [.init(severity: .blocker, message: "Couldn't read how long this video is. Try exporting it again from Photos.")]
+        }
         if report.durationSeconds < minSeconds {
             out.append(.init(severity: .blocker, message: "Tours need to be at least \(Int(minSeconds)) seconds, so renters can see the place."))
         }
@@ -33,8 +41,8 @@ extension TourSpec {
         if report.shortSide < minShortSide {
             out.append(.init(severity: .blocker, message: "The video is \(report.shortSide)p. Record in at least \(minShortSide)p so details are visible."))
         }
-        if report.fileSizeBytes > maxFileBytes {
-            out.append(.init(severity: .blocker, message: "The file is too large (\(formatBytes(report.fileSizeBytes))). The limit is \(formatBytes(maxFileBytes)) before compression."))
+        if report.fileSizeBytes > maxSourceBytes {
+            out.append(.init(severity: .blocker, message: "The file is too large (\(formatBytes(report.fileSizeBytes))). The limit is \(formatBytes(maxSourceBytes))."))
         }
         if !allowedCodecs.contains(report.videoCodec) {
             // Not a blocker: preparing the tour re-encodes it to H.264 anyway.
