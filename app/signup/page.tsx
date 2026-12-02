@@ -36,7 +36,7 @@ const label: React.CSSProperties = {
   marginBottom: 7, display: "block", letterSpacing: "0.02em",
 };
 const input: React.CSSProperties = {
-  width: "100%", padding: "13px 16px", borderRadius: 12,
+  width: "100%", minWidth: 0, boxSizing: "border-box", padding: "13px 16px", borderRadius: 12,
   border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.04)",
   color: "#fff", fontSize: 15, fontFamily: "'DM Sans', sans-serif", outline: "none",
 };
@@ -185,7 +185,7 @@ export default function SignupPage() {
                 {role === "intern" && emailDomain.includes(".") && !isEdu && !isPersonal && <p style={{ color: "#f0b34a", fontSize: 12, marginTop: 6 }}>InternNest is for students. If this isn&apos;t a school email, use your .edu email instead, or your account won&apos;t be verified.</p>}
                 {role === "landlord" && <p style={{ color: "rgba(255,255,255,0.45)", fontSize: 12, marginTop: 6 }}>After you post, upload proof of ownership or management to get verified.</p>}</div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 14 }}>
                 <div><label style={label}>School</label>
                   <input style={input} placeholder="University of…" value={f.school} onChange={set("school")} /></div>
                 <div><label style={label}>Company</label>
@@ -197,7 +197,7 @@ export default function SignupPage() {
                   {CITIES.map((c) => <option key={c}>{c}</option>)}
                 </select></div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 14 }}>
                 <div><label style={label}>Start date</label>
                   <input type="date" style={input} value={f.startDate} onChange={set("startDate")} /></div>
                 <div><label style={label}>End date</label>

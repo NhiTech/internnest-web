@@ -34,34 +34,54 @@ export default function SiteNav({ active }: { active?: string }) {
   };
 
   return (
-    <nav style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap", padding: "20px 0 28px" }}>
-      <a href="/" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", color: "#fff" }}>
+    // The layout follows the nav's own width (a container query), so narrow pages like Profile get the stacked layout on
+    // desktop too.
+    <div style={{ containerType: "inline-size" }}>
+    <nav className="site-nav" style={{ padding: "20px 0 28px" }}>
+      {/* Desktop: logo, page links, then Log in / Sign up on one row. Phones: logo and Log in / Sign up on top, and the
+          page links on their own row below that swipes sideways, so nothing wraps or gets cut off. */}
+      <style>{`
+        .site-nav { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .site-nav-brand { order: 1; flex-shrink: 0; }
+        .site-nav-links { order: 2; display: flex; align-items: center; gap: 2px; margin-left: auto; white-space: nowrap; }
+        .site-nav-links a { padding: 8px 11px !important; }
+        .site-nav-auth { order: 3; display: flex; align-items: center; gap: 4px; flex-shrink: 0; white-space: nowrap; }
+        @container (max-width: 780px) {
+          .site-nav-auth { order: 2; margin-left: auto; }
+          .site-nav-links { order: 3; width: 100%; margin-left: 0; overflow-x: auto; scrollbar-width: none; }
+          .site-nav-links::-webkit-scrollbar { display: none; }
+        }
+      `}</style>
+      <a href="/" className="site-nav-brand" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", color: "#fff" }}>
         <span style={{ width: 36, height: 36, borderRadius: 11, background: `linear-gradient(135deg, ${ACCENT}, ${ACCENT}80)`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18 }}>⌂</span>
         <span style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 22 }}>InternNest</span>
       </a>
-      <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
+      <div className="site-nav-links">
         {LINKS.map((l) => (
-          <a key={l.href} href={l.href} style={{
-            padding: "8px 14px", borderRadius: 100, textDecoration: "none", fontSize: 14, fontWeight: 600,
-            color: active === l.label ? "#fff" : "rgba(255,255,255,0.6)",
-            background: active === l.label ? "rgba(255,255,255,0.08)" : "transparent",
-            display: "flex", alignItems: "center", gap: 6,
-          }}>
-            {l.label}
-            {l.label === "Inbox" && unread > 0 && (
-              <span style={{ minWidth: 18, height: 18, borderRadius: 100, background: ACCENT, color: "#fff", fontSize: 11, display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "0 5px" }}>{unread}</span>
-            )}
-          </a>
-        ))}
+        <a key={l.href} href={l.href} style={{
+          padding: "8px 14px", borderRadius: 100, textDecoration: "none", fontSize: 14, fontWeight: 600,
+          color: active === l.label ? "#fff" : "rgba(255,255,255,0.6)",
+          background: active === l.label ? "rgba(255,255,255,0.08)" : "transparent",
+          display: "flex", alignItems: "center", gap: 6,
+        }}>
+          {l.label}
+          {l.label === "Inbox" && unread > 0 && (
+            <span style={{ minWidth: 18, height: 18, borderRadius: 100, background: ACCENT, color: "#fff", fontSize: 11, display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "0 5px" }}>{unread}</span>
+          )}
+        </a>
+      ))}
+      </div>
+      <div className="site-nav-auth">
         {signedIn ? (
-          <button onClick={signOut} style={{ marginLeft: 6, padding: "8px 14px", borderRadius: 100, border: "1px solid rgba(255,255,255,0.15)", background: "transparent", color: "rgba(255,255,255,0.7)", fontSize: 13, cursor: "pointer", fontFamily: "'DM Sans', sans-serif" }}>Log out</button>
-        ) : (
-          <>
-            <a href="/login" style={{ marginLeft: 6, padding: "8px 14px", borderRadius: 100, border: "1px solid rgba(255,255,255,0.15)", color: "#fff", fontSize: 13, textDecoration: "none" }}>Log in</a>
-            <a href="/signup" style={{ padding: "8px 16px", borderRadius: 100, background: ACCENT, color: "#fff", fontSize: 13, fontWeight: 700, textDecoration: "none" }}>Sign up</a>
-          </>
-        )}
+        <button onClick={signOut} style={{ marginLeft: 6, padding: "8px 14px", borderRadius: 100, border: "1px solid rgba(255,255,255,0.15)", background: "transparent", color: "rgba(255,255,255,0.7)", fontSize: 13, cursor: "pointer", fontFamily: "'DM Sans', sans-serif" }}>Log out</button>
+      ) : (
+        <>
+          <a href="/login" style={{ marginLeft: 6, padding: "8px 14px", borderRadius: 100, border: "1px solid rgba(255,255,255,0.15)", color: "#fff", fontSize: 13, textDecoration: "none" }}>Log in</a>
+          <a href="/signup" style={{ padding: "8px 16px", borderRadius: 100, background: ACCENT, color: "#fff", fontSize: 13, fontWeight: 700, textDecoration: "none" }}>Sign up</a>
+        </>
+      )}
       </div>
     </nav>
+    </div>
   );
 }

@@ -53,7 +53,7 @@ export function HeroPreview({ color }) {
 export function HowItWorks({ color }) {
   const steps = [
     ["🏢", "Tell us your office", "Type your internship address. We sort every place by your commute and show it on the map."],
-    ["✓", "Pick a verified place", "Every poster is a verified student or landlord, and listings are checked before they earn a badge."],
+    ["✓", "Pick a verified place", "Students sign up with a school email, landlords verify ownership, and every listing is reviewed before it goes live."],
     ["🤝", "Meet your people", "Match with roommates on dates, budget and vibe, then join your city's community before you arrive."],
   ];
   return (
@@ -78,7 +78,7 @@ export function WhyInternNest({ color }) {
   const items = [
     ["🗺️", "Search by your commute", "Pick your office and see the closest places first, with walk, bike and transit times."],
     ["🔒", "Trust built in", "School email for students, document checks for listings, exact addresses kept private, and no payments through strangers."],
-    ["🎥", "See it before you go", "Video tours recorded in the app, so photos can't be borrowed from somewhere else."],
+    ["🎥", "See it before you go", "Short video walkthroughs and real photos, added from the InternNest iPhone app, so you see the actual place."],
     ["💬", "Roommates & community", "Compatibility on dates, budget, office and lifestyle, plus city groups and Discord channels."],
   ];
   return (

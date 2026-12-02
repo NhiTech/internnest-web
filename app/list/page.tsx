@@ -32,7 +32,7 @@ const label: React.CSSProperties = {
   marginBottom: 7, display: "block",
 };
 const input: React.CSSProperties = {
-  width: "100%", padding: "13px 16px", borderRadius: 12,
+  width: "100%", minWidth: 0, boxSizing: "border-box", padding: "13px 16px", borderRadius: 12,
   border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.04)",
   color: "#fff", fontSize: 15, fontFamily: "'DM Sans', sans-serif", outline: "none",
 };
@@ -222,7 +222,7 @@ export default function ListPage() {
 
             <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               {posterType === "landlord" && (
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 14 }}>
                   <div><label style={label}>Your name / company</label>
                     <input required style={input} placeholder="e.g. Bay Property Mgmt" value={f.landlordName} onChange={set("landlordName")} /></div>
                   <div><label style={label}>Contact (email or phone)</label>
@@ -234,7 +234,7 @@ export default function ListPage() {
               <div><label style={label}>Title</label>
                 <input required style={input} placeholder="1BR near Meta, June–Aug" value={f.title} onChange={set("title")} /></div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 14 }}>
                 <div><label style={label}>Lease type</label>
                   <select style={{ ...input, appearance: "none", cursor: "pointer" }} value={f.leaseType} onChange={set("leaseType")}>
                     <option value="sublease">Sublease</option>
@@ -246,7 +246,7 @@ export default function ListPage() {
                   </select></div>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 14 }}>
                 <div><label style={label}>City</label>
                   <select style={{ ...input, appearance: "none", cursor: "pointer" }} value={f.city} onChange={set("city")}>
                     {CITIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -261,7 +261,7 @@ export default function ListPage() {
                   🔒 Private. Interns only see the general area on the map; you choose when to share the exact address.
                 </p></div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 14 }}>
                 <div><label style={label}>Price / month ($)</label>
                   <input required type="number" style={input} placeholder="2000" value={f.price} onChange={set("price")} /></div>
                 <div><label style={label}>Amenities (comma-separated)</label>
@@ -292,7 +292,7 @@ export default function ListPage() {
                 <p style={{ fontSize: 12, color: "rgba(255,255,255,0.45)", marginTop: 6 }}>Use your own photos of the place. Listings with real photos get far more messages.</p>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 14 }}>
                 <div><label style={label}>Available from *</label>
                   <input required type="date" style={input} value={f.startDate} onChange={set("startDate")} /></div>
                 <div><label style={label}>Available until *</label>
