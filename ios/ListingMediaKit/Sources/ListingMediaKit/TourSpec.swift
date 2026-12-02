@@ -18,11 +18,14 @@ public struct TourSpec: Sendable {
     public static let standard = TourSpec()
 }
 
-public struct TourCheck: Equatable, Sendable {
+/// One finding from checking a video or photo against its spec. Blockers stop the upload; tips don't.
+public struct MediaCheck: Equatable, Sendable {
     public enum Severity: String, Sendable { case blocker, tip }
     public var severity: Severity
     public var message: String
 }
+
+public typealias TourCheck = MediaCheck
 
 extension TourSpec {
     /// Everything about the video that breaks a rule. An empty list means it's ready to prepare and upload.

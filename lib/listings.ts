@@ -62,7 +62,7 @@ export type PhotoUploadResult = { saved: number; failed: string[] };
  * and stripped of metadata first. Photos that can't be used or fail to upload are named in `failed`, not skipped
  * silently.
  */
-export async function uploadListingPhotos(listingId: string, files: File[]): Promise<PhotoUploadResult> {
+export async function uploadListingPhotos(listingId: string, files: File[], options: { alreadyPrepared?: boolean } = {}): Promise<PhotoUploadResult> {
   const failed: string[] = [];
   if (!supabase || files.length === 0) return { saved: 0, failed };
   const { data: auth } = await supabase.auth.getUser();
@@ -78,7 +78,8 @@ export async function uploadListingPhotos(listingId: string, files: File[]): Pro
   const bucket = supabase.storage.from("listing-photos");
   const paths: string[] = [];
   for (const original of files.slice(0, room)) {
-    const file = await preparePhoto(original);
+    // Photos prepared natively in the iOS app are final; re-encoding them in the browser would only lose quality.
+    const file = options.alreadyPrepared ? original : await preparePhoto(original);
     const problem = photoProblem(file);
     if (problem) { failed.push(problem); continue; }
     const path = `${userId}/${listingId}/${crypto.randomUUID()}.${PHOTO_TYPES[file.type]}`;

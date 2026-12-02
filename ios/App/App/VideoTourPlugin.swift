@@ -1,7 +1,7 @@
 import Capacitor
 import PhotosUI
 import UniformTypeIdentifiers
-import VideoTourKit
+import ListingMediaKit
 
 /// Lets the web app add a video tour to a listing: pick a video from the library, check it against the tour rules, and
 /// prepare it for upload (compressed MP4 + thumbnail). The web side uploads the prepared files to Supabase, so the
@@ -116,7 +116,7 @@ public class VideoTourPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControlle
                 }
                 // The picked copy is kept until the web side calls discard after a successful upload, so a failed
                 // upload can be retried without picking again.
-                let prepared = try await VideoTourKit.prepareTour(from: source)
+                let prepared = try await ListingMediaKit.prepareTour(from: source)
                 call.resolve([
                     "videoPath": prepared.videoURL.path,
                     "thumbnailPath": prepared.thumbnailURL.path,

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { MAX_PHOTOS, photoUrl, removeListingPhoto, reorderListingPhotos, uploadListingPhotos } from "@/lib/listings";
 import { ACCENT, DANGER, WARNING, ghostButton } from "@/lib/brand";
+import { canPickNativePhotos, discardNativePhotos, pickNativePhotos } from "@/lib/nativePhotos";
 
 /**
  * Add, remove and reorder a listing's photos after it's posted. The first photo is the cover on the listing card.
@@ -37,6 +38,20 @@ export default function ListingPhotos({ listingId, photos, onChanged }: { listin
     });
   };
 
+  // In the iPhone app: the native picker prepares photos on the phone (HEIC → JPEG, resized, location removed).
+  const addNative = () =>
+    run(async () => {
+      const picked = await pickNativePhotos(MAX_PHOTOS - photos.length);
+      try {
+        const { failed } = picked.files.length
+          ? await uploadListingPhotos(listingId, picked.files, { alreadyPrepared: true })
+          : { failed: [] as string[] };
+        setNotes([...picked.notes, ...failed]);
+      } finally {
+        await discardNativePhotos(picked.paths);
+      }
+    });
+
   const makeCover = (path: string) =>
     run(() => reorderListingPhotos(listingId, [path, ...photos.filter((p) => p !== path)]));
 
@@ -66,10 +81,17 @@ export default function ListingPhotos({ listingId, photos, onChanged }: { listin
           ))}
         </div>
       )}
-      <label style={{ ...ghostButton, display: "inline-block", marginTop: 12, padding: "8px 16px", fontSize: 13, cursor: busy || full ? "not-allowed" : "pointer", opacity: busy || full ? 0.5 : 1 }}>
-        {busy ? "Working…" : full ? "Photo limit reached" : "+ Add photos"}
-        <input type="file" accept="image/*" multiple disabled={busy || full} onChange={(e) => { add(e.target.files); e.target.value = ""; }} style={{ display: "none" }} />
-      </label>
+      {canPickNativePhotos() ? (
+        <button type="button" onClick={addNative} disabled={busy || full}
+          style={{ ...ghostButton, display: "inline-block", marginTop: 12, padding: "8px 16px", fontSize: 13, cursor: busy || full ? "not-allowed" : "pointer", opacity: busy || full ? 0.5 : 1 }}>
+          {busy ? "Working…" : full ? "Photo limit reached" : "+ Add photos"}
+        </button>
+      ) : (
+        <label style={{ ...ghostButton, display: "inline-block", marginTop: 12, padding: "8px 16px", fontSize: 13, cursor: busy || full ? "not-allowed" : "pointer", opacity: busy || full ? 0.5 : 1 }}>
+          {busy ? "Working…" : full ? "Photo limit reached" : "+ Add photos"}
+          <input type="file" accept="image/*" multiple disabled={busy || full} onChange={(e) => { add(e.target.files); e.target.value = ""; }} style={{ display: "none" }} />
+        </label>
+      )}
       {error && <p role="alert" style={{ color: DANGER, fontSize: 13, marginTop: 8 }}>{error}</p>}
       {notes.map((n) => <p key={n} style={{ color: WARNING, fontSize: 13, marginTop: 6 }}>{n}</p>)}
     </div>

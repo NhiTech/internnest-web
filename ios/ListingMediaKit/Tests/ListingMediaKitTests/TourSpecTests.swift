@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 import Testing
-@testable import VideoTourKit
+@testable import ListingMediaKit
 
 // The tour rules, checked without any real video files.
 

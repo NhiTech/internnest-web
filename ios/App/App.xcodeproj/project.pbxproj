@@ -7,9 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1B2C3D40000000000000009 /* ListingPhotosPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000000000000008 /* ListingPhotosPlugin.swift */; };
 		A1B2C3D40000000000000002 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000000000000001 /* MainViewController.swift */; };
 		A1B2C3D40000000000000004 /* VideoTourPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40000000000000003 /* VideoTourPlugin.swift */; };
-		A1B2C3D40000000000000007 /* VideoTourKit in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D40000000000000006 /* VideoTourKit */; };
+		A1B2C3D40000000000000007 /* ListingMediaKit in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D40000000000000006 /* ListingMediaKit */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
@@ -22,6 +23,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		A1B2C3D40000000000000008 /* ListingPhotosPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListingPhotosPlugin.swift; sourceTree = "<group>"; };
 		A1B2C3D40000000000000001 /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
 		A1B2C3D40000000000000003 /* VideoTourPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoTourPlugin.swift; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
@@ -43,7 +45,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */,
-				A1B2C3D40000000000000007 /* VideoTourKit in Frameworks */,
+				A1B2C3D40000000000000007 /* ListingMediaKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -73,6 +75,7 @@
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
 				A1B2C3D40000000000000001 /* MainViewController.swift */,
 				A1B2C3D40000000000000003 /* VideoTourPlugin.swift */,
+				A1B2C3D40000000000000008 /* ListingPhotosPlugin.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -103,7 +106,7 @@
 			name = App;
 			packageProductDependencies = (
 				4D22ABE82AF431CB00220026 /* CapApp-SPM */,
-				A1B2C3D40000000000000006 /* VideoTourKit */,
+				A1B2C3D40000000000000006 /* ListingMediaKit */,
 			);
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
@@ -136,7 +139,7 @@
 			mainGroup = 504EC2FB1FED79650016851F;
 			packageReferences = (
 				D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */,
-				A1B2C3D40000000000000005 /* XCLocalSwiftPackageReference "../VideoTourKit" */,
+				A1B2C3D40000000000000005 /* XCLocalSwiftPackageReference "../ListingMediaKit" */,
 			);
 			productRefGroup = 504EC3051FED79650016851F /* Products */;
 			projectDirPath = "";
@@ -172,6 +175,7 @@
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
 				A1B2C3D40000000000000002 /* MainViewController.swift in Sources */,
 				A1B2C3D40000000000000004 /* VideoTourPlugin.swift in Sources */,
+				A1B2C3D40000000000000009 /* ListingPhotosPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -374,9 +378,9 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		A1B2C3D40000000000000005 /* XCLocalSwiftPackageReference "../VideoTourKit" */ = {
+		A1B2C3D40000000000000005 /* XCLocalSwiftPackageReference "../ListingMediaKit" */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = ../VideoTourKit;
+			relativePath = ../ListingMediaKit;
 		};
 		D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */ = {
 			isa = XCLocalSwiftPackageReference;
@@ -385,10 +389,10 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		A1B2C3D40000000000000006 /* VideoTourKit */ = {
+		A1B2C3D40000000000000006 /* ListingMediaKit */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = A1B2C3D40000000000000005 /* XCLocalSwiftPackageReference "../VideoTourKit" */;
-			productName = VideoTourKit;
+			package = A1B2C3D40000000000000005 /* XCLocalSwiftPackageReference "../ListingMediaKit" */;
+			productName = ListingMediaKit;
 		};
 		4D22ABE82AF431CB00220026 /* CapApp-SPM */ = {
 			isa = XCSwiftPackageProductDependency;
