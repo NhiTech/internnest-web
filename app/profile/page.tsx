@@ -1,5 +1,7 @@
 "use client";
 
+import Icon from "@/components/Icon";
+
 import { useEffect, useState } from "react";
 import SiteNav from "@/components/SiteNav";
 import MyListings from "@/components/MyListings";
@@ -148,14 +150,14 @@ export default function ProfilePage() {
 
         {state === "signed_out" && discordNote.startsWith("Couldn't reach") && (
           <div role="alert" style={{ ...card, textAlign: "center", padding: 40 }}>
-            <div style={{ fontSize: 40 }}>📡</div>
+            <div style={{ display: "flex", justifyContent: "center" }}><Icon name="alert" size={40} color="#f0b34a" /></div>
             <p style={{ color: "rgba(255,255,255,0.75)", marginTop: 8 }}>{discordNote}</p>
             <a href="/profile" style={{ ...button, display: "inline-block", marginTop: 18, textDecoration: "none" }}>Try again</a>
           </div>
         )}
         {state === "signed_out" && !discordNote.startsWith("Couldn't reach") && (
           <div style={{ ...card, textAlign: "center", padding: 40 }}>
-            <div style={{ fontSize: 40 }}>👤</div>
+            <div style={{ display: "flex", justifyContent: "center" }}><Icon name="users" size={40} color="rgba(255,255,255,0.7)" /></div>
             <h1 style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 30, fontWeight: 400, marginTop: 10 }}>Your intern profile</h1>
             <p style={{ color: "rgba(255,255,255,0.55)", marginTop: 8 }}>Sign up to find roommates and meet interns in your city.</p>
             <a href="/signup" style={{ ...button, display: "inline-block", marginTop: 18, textDecoration: "none" }}>Sign up →</a>
@@ -170,7 +172,7 @@ export default function ProfilePage() {
                 <h1 style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 36, fontWeight: 400 }}>Your profile</h1>
                 {kind && <div style={{ fontSize: 14, color: KIND_TEXT[kind].color, fontWeight: 600, marginTop: 4 }}>{KIND_TEXT[kind].text}</div>}
               </div>
-              <a href="/inbox" style={{ ...ghostButton, textDecoration: "none" }}>💬 Inbox</a>
+              <a href="/inbox" style={{ ...ghostButton, textDecoration: "none" }}>Inbox</a>
             </div>
             {kind === "unverified" && (
               <p style={{ fontSize: 13, color: "rgba(255,255,255,0.55)", marginTop: 8, lineHeight: 1.6 }}>
@@ -180,10 +182,10 @@ export default function ProfilePage() {
 
             {welcome && (
               <div style={{ ...card, marginTop: 20, borderColor: `${ACCENT}55`, background: `${ACCENT}10` }}>
-                <div style={{ fontSize: 17, fontWeight: 700 }}>Welcome to InternNest! 🎉 Three quick steps:</div>
+                <div style={{ fontSize: 17, fontWeight: 700 }}>Welcome to InternNest! Three quick steps:</div>
                 {steps.map((s, i) => (
                   <div key={i} style={{ marginTop: 10, fontSize: 14, color: s.done ? SUCCESS : "rgba(255,255,255,0.8)" }}>
-                    {s.done ? "✅" : `${i + 1}.`} {s.text}
+                    {s.done ? "✓" : `${i + 1}.`} {s.text}
                   </div>
                 ))}
               </div>
@@ -213,7 +215,7 @@ export default function ProfilePage() {
                   <input style={input} value={officeQuery} onChange={(e) => setOfficeQuery(e.target.value)} placeholder={p.office_label ?? "Office address, e.g. 1 Hacker Way"} />
                   <button type="button" onClick={setOffice} style={{ ...ghostButton, flexShrink: 0 }}>Set</button>
                 </div>
-                {p.office_label && <p style={{ fontSize: 12, color: SUCCESS, marginTop: 6 }}>📍 {p.office_label} (only the general area is stored)</p>}
+                {p.office_label && <p style={{ fontSize: 12, color: SUCCESS, marginTop: 6 }}>{p.office_label} (only the general area is stored)</p>}
               </Field>
               )}
               <Field label="Short bio">
@@ -225,10 +227,10 @@ export default function ProfilePage() {
             {!isLandlordView && (<>
             <Section title="Your vibe">
               <Field label="Schedule">
-                <Chips value={p.schedule} onChange={(v) => set("schedule", v)} options={[["early_bird", "🌅 Early bird"], ["night_owl", "🌙 Night owl"], ["flexible", "🔄 Flexible"]]} />
+                <Chips value={p.schedule} onChange={(v) => set("schedule", v)} options={[["early_bird", "Early bird"], ["night_owl", "Night owl"], ["flexible", "Flexible"]]} />
               </Field>
               <Field label="Social energy">
-                <Chips value={p.social} onChange={(v) => set("social", v)} options={[["quiet", "📚 Quiet"], ["balanced", "⚖️ Balanced"], ["social", "🎉 Social"]]} />
+                <Chips value={p.social} onChange={(v) => set("social", v)} options={[["quiet", "Quiet"], ["balanced", "Balanced"], ["social", "Social"]]} />
               </Field>
               <Field label="Interests">
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -364,7 +366,7 @@ function InviteCard({ isLandlord }: { isLandlord: boolean }) {
         <>
           <p style={{ fontSize: 15, lineHeight: 1.6 }}>
             Your listings are <b>free through {seasonOf(b.free_until)}</b>
-            {extended ? " (extended by your referrals 🎉)" : ""}. Paid plans start with Fall 2027.
+            {extended ? " (extended by your referrals)" : ""}. Paid plans start with Fall 2027.
           </p>
           {b.founding_partner && (
             <p style={{ fontSize: 14, color: SUCCESS }}>⭐ Founding partner: 50% off your first paid year.</p>
@@ -386,7 +388,7 @@ function InviteCard({ isLandlord }: { isLandlord: boolean }) {
       </div>
       <div style={{ fontSize: 13, color: "rgba(255,255,255,0.6)" }}>
         {b.referrals_earned} verified · {b.referrals_pending} waiting for their first verified listing
-        {!isLandlord && b.referrals_earned > 0 && <span style={{ color: ACCENT, fontWeight: 700 }}> · 🏅 Founding Member</span>}
+        {!isLandlord && b.referrals_earned > 0 && <span style={{ color: ACCENT, fontWeight: 700 }}> · Founding Member</span>}
       </div>
     </Section>
   );

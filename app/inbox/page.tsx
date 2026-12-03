@@ -9,7 +9,7 @@ import {
 import { ACCENT, DANGER, FONTS, button, card, input, page } from "@/lib/brand";
 
 const REFRESH_MS = 8000; // how often an open conversation checks for new messages
-const KIND_LABEL = { roommate: "🏠 Roommate chat", listing: "🔑 About a listing", direct: "👋 Chat" };
+const KIND_LABEL = { roommate: "Roommate chat", listing: "About a listing", direct: "Chat" };
 
 export default function InboxPage() {
   const [state, setState] = useState<"loading" | "signed_out" | "ready">("loading");
@@ -117,7 +117,7 @@ export default function InboxPage() {
                     {c.unread && <span style={{ width: 9, height: 9, borderRadius: "50%", background: ACCENT, marginTop: 6 }} />}
                   </div>
                   <div style={{ fontSize: 12, color: "rgba(255,255,255,0.45)", marginTop: 2 }}>
-                    {c.listing_title ? `🔑 ${c.listing_title}` : KIND_LABEL[c.kind]}
+                    {c.listing_title ? `${c.listing_title}` : KIND_LABEL[c.kind]}
                   </div>
                   <div style={{ fontSize: 13, color: "rgba(255,255,255,0.65)", marginTop: 6, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.last_message}</div>
                 </button>
@@ -151,7 +151,7 @@ export default function InboxPage() {
                 <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={2000} placeholder="Write a message…" style={input} />
                 <button type="submit" disabled={sending || !draft.trim()} style={{ ...button, padding: "10px 20px", opacity: sending || !draft.trim() ? 0.6 : 1 }}>Send</button>
               </form>
-              <p style={{ fontSize: 11, color: "rgba(255,255,255,0.35)", padding: "0 14px 12px" }}>⚠️ Never send money (Zelle, Venmo, wire) before seeing a place in person and signing a lease.</p>
+              <p style={{ fontSize: 11, color: "rgba(255,255,255,0.35)", padding: "0 14px 12px" }}>Never send money (Zelle, Venmo, wire) before seeing a place in person and signing a lease.</p>
             </div>
             {!openId && list.length > 0 && (
               <div style={{ ...card, flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,0.45)" }} className="hide-on-mobile">

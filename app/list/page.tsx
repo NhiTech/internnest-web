@@ -1,5 +1,7 @@
 "use client";
 
+import Icon from "@/components/Icon";
+
 import { useEffect, useState } from "react";
 import { supabase, isSupabaseConfigured, checkSession } from "@/lib/supabase";
 import VerifyListing from "@/components/VerifyListing";
@@ -140,7 +142,7 @@ export default function ListPage() {
         poster: posterType === "landlord" ? f.landlordName : (user?.name || "You"),
         posterCompany: posterType === "landlord" ? "Landlord" : (user?.company || ""),
         posterType, verified: false,
-        img: posterType === "landlord" ? "🏠" : "🎓",
+        img: posterType === "landlord" ? "" : "",
         neighborhood: f.neighborhood || undefined,
       });
       localStorage.setItem("internnest_local_listings", JSON.stringify(local));
@@ -203,14 +205,13 @@ export default function ListPage() {
       <style>{`@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap');
         input:focus,select:focus{border-color:${ACCENT}!important;box-shadow:0 0 0 3px ${ACCENT}22}
         select option{background:#1a1a2e;color:#fff}`}</style>
-      <div style={{ position: "fixed", top: "-15%", left: "-10%", width: 600, height: 600, borderRadius: "50%", background: `radial-gradient(circle, ${ACCENT}12, transparent 65%)`, pointerEvents: "none" }} />
 
       <div style={card}>
         <a href="/" style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, textDecoration: "none" }}>← Back to InternNest</a>
 
         {status === "done" ? (
           <div style={{ textAlign: "center", paddingTop: 24 }}>
-            <div style={{ fontSize: 40 }}>✅</div>
+            <div style={{ display: "flex", justifyContent: "center" }}><Icon name="checkCircle" size={40} color="#3ecf8e" /></div>
             <h1 style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 30, fontWeight: 400, marginTop: 10 }}>Listing submitted!</h1>
             <p style={{ color: "rgba(255,255,255,0.55)", fontSize: 15, marginTop: 10, lineHeight: 1.6 }}>
               {posterType === "landlord"
@@ -230,15 +231,15 @@ export default function ListPage() {
             </p>
 
             <div style={{ display: "flex", gap: 10, marginBottom: 20 }}>
-              <Toggle v="intern" emoji="🎓" labelText="I'm an intern subletting" />
-              <Toggle v="landlord" emoji="🏠" labelText="I'm a landlord / property" />
+              <Toggle v="intern" emoji="" labelText="I'm an intern subletting" />
+              <Toggle v="landlord" emoji="" labelText="I'm a landlord / property" />
             </div>
 
             {!signedIn && (
               <div style={{ marginBottom: 16, padding: 14, borderRadius: 12, background: `${ACCENT}15`, border: `1px solid ${ACCENT}40`, fontSize: 13, color: "rgba(255,255,255,0.8)" }}>
                 {posterType === "intern"
-                  ? <>🎓 Posting a sublet needs a student account with your school (<b>.edu</b>) email. <a href="/signup" style={{ color: "#fff" }}>Sign up →</a></>
-                  : <>🏠 Landlords need an account too, so renters know who they&apos;re dealing with. <a href="/signup?role=landlord" style={{ color: "#fff" }}>Create a landlord account →</a></>}
+                  ? <>Posting a sublet needs a student account with your school (<b>.edu</b>) email. <a href="/signup" style={{ color: "#fff" }}>Sign up →</a></>
+                  : <>Landlords need an account too, so renters know who they&apos;re dealing with. <a href="/signup?role=landlord" style={{ color: "#fff" }}>Create a landlord account →</a></>}
               </div>
             )}
 
@@ -249,7 +250,7 @@ export default function ListPage() {
                     <input id="list-field-1" required style={input} placeholder="e.g. Bay Property Mgmt" value={f.landlordName} onChange={set("landlordName")} /></div>
                   <div><label style={label} htmlFor="list-field-2">Contact (email or phone)</label>
                     <input id="list-field-2" required style={input} placeholder="you@company.com" value={f.landlordContact} onChange={set("landlordContact")} />
-                    <p style={{ fontSize: 12, color: "rgba(255,255,255,0.45)", marginTop: 6 }}>🔒 Only our review team sees this. Interns message you through InternNest.</p></div>
+                    <p style={{ fontSize: 12, color: "rgba(255,255,255,0.45)", marginTop: 6 }}>Only our review team sees this. Interns message you through InternNest.</p></div>
                 </div>
               )}
 
@@ -280,7 +281,7 @@ export default function ListPage() {
               <div><label style={label} htmlFor="list-field-8">Street address</label>
                 <input id="list-field-8" required style={input} placeholder="e.g. 1200 Main St, Apt 4B" value={f.address} onChange={set("address")} />
                 <p style={{ fontSize: 12, color: "rgba(255,255,255,0.45)", marginTop: 6 }}>
-                  🔒 Private. Interns only see the general area on the map; you choose when to share the exact address.
+                  Private. Interns only see the general area on the map; you choose when to share the exact address.
                 </p></div>
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 14 }}>

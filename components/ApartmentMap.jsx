@@ -187,7 +187,7 @@ export default function ApartmentMap({ listings, cityColor, darkMode, cityId, on
             <Marker position={[office.lat, office.lng]} icon={officeIcon(cityColor)} zIndexOffset={3000}>
               <Popup>
                 <div style={{ fontFamily: "'DM Sans', sans-serif", padding: "2px 0", minWidth: 140 }}>
-                  <div style={{ fontWeight: 700, fontSize: 13 }}>🏢 {office.label}</div>
+                  <div style={{ fontWeight: 700, fontSize: 13 }}>{office.label}</div>
                   <div style={{ color: "#888", fontSize: 11, marginTop: 2 }}>Your office · {radiusMiles} mi radius</div>
                 </div>
               </Popup>
@@ -200,7 +200,7 @@ export default function ApartmentMap({ listings, cityColor, darkMode, cityId, on
           <Marker position={[searchPin.lat, searchPin.lng]} icon={searchPinIcon()} zIndexOffset={2000}>
             <Popup>
               <div style={{ fontFamily: "'DM Sans', sans-serif", padding: "2px 0", minWidth: 140 }}>
-                <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 2 }}>📍 {searchPin.label}</div>
+                <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 2 }}>{searchPin.label}</div>
                 <div style={{ color: "#888", fontSize: 11 }}>Searched location</div>
               </div>
             </Popup>
@@ -210,7 +210,7 @@ export default function ApartmentMap({ listings, cityColor, darkMode, cityId, on
           <Marker key={s.name} position={[s.lat, s.lng]} icon={makeTransitIcon()} zIndexOffset={500}>
             <Popup>
               <div style={{ fontFamily: "'DM Sans', sans-serif", padding: "2px 0", minWidth: 130 }}>
-                <div style={{ fontWeight: 700, fontSize: 13 }}>🚇 {s.name}</div>
+                <div style={{ fontWeight: 700, fontSize: 13 }}>{s.name}</div>
                 <div style={{ color: "#888", fontSize: 11, marginTop: 2 }}>Transit stop</div>
               </div>
             </Popup>
@@ -242,7 +242,7 @@ export default function ApartmentMap({ listings, cityColor, darkMode, cityId, on
                   <div style={{ color: "#666", fontSize: 12, marginTop: 4 }}>{l.type} · {l.neighborhood ?? ""}</div>
                   {office && l.commute && (
                     <div style={{ color: "#444", fontSize: 12, marginTop: 4 }}>
-                      🏢 {l.commute.miles < 10 ? l.commute.miles.toFixed(1) : Math.round(l.commute.miles)} mi · ~{l.commute.transitMin} min transit
+                      {l.commute.miles < 10 ? l.commute.miles.toFixed(1) : Math.round(l.commute.miles)} mi · ~{l.commute.transitMin} min transit
                     </div>
                   )}
                   {l.link && /^https:\/\//i.test(l.link) && (

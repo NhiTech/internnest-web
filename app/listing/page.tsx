@@ -1,5 +1,7 @@
 "use client";
 
+import Icon from "@/components/Icon";
+
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import SiteNav from "@/components/SiteNav";
@@ -128,8 +130,8 @@ export default function ListingPage() {
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               {l.verified && <Badge color={SUCCESS}>✓ Verified</Badge>}
-              <Badge>{l.poster_type === "landlord" ? "🏠 Landlord" : "🎓 Intern sublet"}</Badge>
-              {l.lease_type === "month_to_month" && <Badge>🗓️ Month-to-month</Badge>}
+              <Badge>{l.poster_type === "landlord" ? "Landlord" : "Intern sublet"}</Badge>
+              {l.lease_type === "month_to_month" && <Badge>Month-to-month</Badge>}
               {tour && <Badge color={ACCENT}>▶ Video tour</Badge>}
             </div>
             <h1 style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: "clamp(32px, 4vw, 46px)", fontWeight: 400, marginTop: 12, lineHeight: 1.1 }}>{l.title}</h1>
@@ -139,7 +141,7 @@ export default function ListingPage() {
 
             {commute && office && (
               <div style={{ ...card, marginTop: 18, padding: 16, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-                <span style={{ fontSize: 22 }}>🏢</span>
+                <Icon name="building" size={22} color="rgba(255,255,255,0.7)" />
                 <div style={{ flex: 1 }}>
                   <b>{formatMiles(commute.miles)} to {office.label}</b>
                   <div style={{ fontSize: 13, color: "rgba(255,255,255,0.6)" }}>{bestCommuteLabel(commute)} (estimate)</div>
@@ -200,7 +202,7 @@ export default function ListingPage() {
                   <button onClick={send} disabled={!msg.trim()} style={{ ...button, width: "100%", marginTop: 10 }}>Send message</button>
                 </>
               ) : (
-                <button onClick={() => setComposing(true)} disabled={!l.is_available} style={{ ...button, width: "100%", marginTop: 14, opacity: l.is_available ? 1 : 0.5 }}>💬 Ask the {l.poster_type === "landlord" ? "landlord" : "poster"} a question</button>
+                <button onClick={() => setComposing(true)} disabled={!l.is_available} style={{ ...button, width: "100%", marginTop: 14, opacity: l.is_available ? 1 : 0.5 }}>Ask the {l.poster_type === "landlord" ? "landlord" : "poster"} a question</button>
               )}
               <button onClick={toggleSave} style={{ ...ghostButton, width: "100%", marginTop: 10 }}>{saved ? "♥ Saved" : "♡ Save"}</button>
               {note && <p style={{ fontSize: 13, color: note.startsWith("Thanks") ? SUCCESS : DANGER, marginTop: 10 }}>{note}</p>}

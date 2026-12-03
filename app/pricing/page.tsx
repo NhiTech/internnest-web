@@ -1,5 +1,7 @@
 "use client";
 
+import Icon from "@/components/Icon";
+
 import { useState } from "react";
 import SiteNav from "@/components/SiteNav";
 import { FEATURED_BOOST_PER_WEEK, MAX_REFERRAL_SEASONS, PLANS, SEASONS } from "@/lib/billing";
@@ -35,7 +37,7 @@ export default function PricingPage() {
 
         <div style={{ ...card, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap", background: `linear-gradient(135deg, ${ACCENT}26, ${ACCENT}08)`, borderColor: `${ACCENT}55` }}>
           <div>
-            <div style={{ fontSize: 20, fontWeight: 700 }}>🎉 Free to list through Summer 2027</div>
+            <div style={{ fontSize: 20, fontWeight: 700 }}>Free to list through Summer 2027</div>
             <div style={{ fontSize: 14, color: "rgba(255,255,255,0.75)", marginTop: 4, lineHeight: 1.6 }}>
               Paid plans start Sep 1, 2027. List before then to become a <b>founding partner: 50% off your first paid year</b>.
               Refer a landlord and earn a free season each time (up to {MAX_REFERRAL_SEASONS}).
@@ -92,9 +94,9 @@ export default function PricingPage() {
         <section style={{ marginTop: 56 }}>
           <h2 style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 32, fontWeight: 400, textAlign: "center" }}>Seasons follow the internship calendar</h2>
           <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", marginTop: 20 }}>
-            {SEASONS.map((s, i) => (
+            {SEASONS.map((s) => (
               <div key={s.name} style={{ ...card, textAlign: "center" }}>
-                <div style={{ fontSize: 28 }}>{["🌸", "☀️", "🍂"][i]}</div>
+                <Icon name="calendar" size={26} color={ACCENT} />
                 <div style={{ fontSize: 18, fontWeight: 700, marginTop: 6 }}>{s.name}</div>
                 <div style={{ fontSize: 14, color: "rgba(255,255,255,0.55)", marginTop: 2 }}>{s.months}</div>
                 {s.name === "Summer" && <div style={{ fontSize: 12, color: ACCENT, marginTop: 6 }}>Busiest: interns search Feb–Apr</div>}

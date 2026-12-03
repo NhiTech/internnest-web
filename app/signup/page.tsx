@@ -1,5 +1,7 @@
 "use client";
 
+import { LogoMark } from "@/components/Icon";
+
 import { useEffect, useState } from "react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { claimRememberedReferral, rememberReferral } from "@/lib/billing";
@@ -113,14 +115,13 @@ export default function SignupPage() {
       <style>{`@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap');
         input:focus,select:focus,textarea:focus{border-color:${ACCENT}!important;box-shadow:0 0 0 3px ${ACCENT}22}
         select option{background:#1a1a2e;color:#fff}`}</style>
-      <div style={{ position: "fixed", top: "-15%", right: "-10%", width: 600, height: 600, borderRadius: "50%", background: `radial-gradient(circle, ${ACCENT}12, transparent 65%)`, pointerEvents: "none" }} />
 
       <div style={card}>
         <a href="/" style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, textDecoration: "none" }}>← Back to InternNest</a>
 
         {status === "done" || status === "stub" ? (
           <div style={{ textAlign: "center", paddingTop: 24 }}>
-            <div style={{ fontSize: 40 }}>🪺</div>
+            <div style={{ display: "flex", justifyContent: "center" }}><LogoMark size={48} /></div>
             <h1 style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 30, fontWeight: 400, marginTop: 10 }}>{role === "landlord" ? "Welcome!" : verifiedStudent ? "You're in!" : "Almost there"}</h1>
             <p style={{ color: "rgba(255,255,255,0.55)", fontSize: 15, marginTop: 10, lineHeight: 1.6 }}>
               {role === "landlord"
@@ -164,7 +165,7 @@ export default function SignupPage() {
             </p>
 
             <div style={{ display: "flex", gap: 10, marginBottom: 20 }}>
-              {([["intern", "🎓 I'm a student"], ["landlord", "🏠 I'm a landlord"]] as const).map(([v, text]) => (
+              {([["intern", "I'm a student"], ["landlord", "I'm a landlord"]] as const).map(([v, text]) => (
                 <button key={v} type="button" onClick={() => setRole(v)} style={{
                   flex: 1, padding: "12px", borderRadius: 14, cursor: "pointer",
                   background: role === v ? `${ACCENT}22` : "rgba(255,255,255,0.04)",
@@ -229,7 +230,7 @@ export default function SignupPage() {
               </div>
 
               <div><label style={label} htmlFor="signup-field-10">Short bio (optional)</label>
-                <textarea id="signup-field-10" style={{ ...input, minHeight: 70, resize: "vertical" }} placeholder="CS major who loves hiking and good coffee ☕" value={f.bio} onChange={set("bio")} /></div>
+                <textarea id="signup-field-10" style={{ ...input, minHeight: 70, resize: "vertical" }} placeholder="CS major who loves hiking and good coffee " value={f.bio} onChange={set("bio")} /></div>
 
               {error && <p style={{ color: "#ff6b6b", fontSize: 13 }}>{error}</p>}
 

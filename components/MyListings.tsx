@@ -57,7 +57,7 @@ export default function MyListings() {
               </div>
             </div>
             <div style={{ fontSize: 13, color: "rgba(255,255,255,0.65)", marginTop: 10 }}>
-              ♥ {r.saves} saved · 💬 {r.conversations} conversation{r.conversations === 1 ? "" : "s"}
+              ♥ {r.saves} saved · {r.conversations} conversation{r.conversations === 1 ? "" : "s"}
               {r.photos.length === 0 && <span style={{ color: WARNING }}> · No photos yet</span>}
               {!r.tour_video && <span style={{ color: "rgba(255,255,255,0.45)" }}> · No tour</span>}
             </div>

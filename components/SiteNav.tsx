@@ -1,5 +1,6 @@
 "use client";
 
+import { LogoMark } from "@/components/Icon";
 import { useEffect, useState } from "react";
 import { supabase, isSupabaseConfigured, checkSession } from "@/lib/supabase";
 import { myConversations } from "@/lib/conversations";
@@ -56,7 +57,7 @@ export default function SiteNav({ active }: { active?: string }) {
         }
       `}</style>
       <a href="/" className="site-nav-brand" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", color: "#fff" }}>
-        <span style={{ width: 36, height: 36, borderRadius: 11, background: `linear-gradient(135deg, ${ACCENT}, ${ACCENT}80)`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18 }}>⌂</span>
+        <LogoMark size={36} />
         <span style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 22 }}>InternNest</span>
       </a>
       <div className="site-nav-links">

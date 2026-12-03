@@ -1,3 +1,4 @@
+import { LogoMark } from "@/components/Icon";
 export default function NotFound() {
   return (
     <div style={{
@@ -5,7 +6,7 @@ export default function NotFound() {
       fontFamily: "'DM Sans', sans-serif", display: "flex", flexDirection: "column",
       alignItems: "center", justifyContent: "center", padding: 20, textAlign: "center",
     }}>
-      <div style={{ fontSize: 48 }}>🪺</div>
+      <div style={{ display: "flex", justifyContent: "center" }}><LogoMark size={52} /></div>
       <h1 style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 40, fontWeight: 400, marginTop: 12 }}>
         This nest is empty
       </h1>

@@ -2,6 +2,7 @@
 
 import SiteNav from "@/components/SiteNav";
 import { ACCENT, FONTS, SUCCESS, card, page } from "@/lib/brand";
+import Icon, { IconTile, type IconName } from "@/components/Icon";
 
 // "How it's built": the engineering behind InternNest, for anyone curious (and for interviews). Everything here
 // describes what the code actually does; the iPhone app is labeled as in development.
@@ -18,9 +19,9 @@ const STATS = [
 ];
 
 const PROBLEMS = [
-  ["🏚️", "Sight unseen", "Interns sign leases for a city they've never visited, often in a few weeks, from a few photos."],
-  ["🎣", "Scams target them", "Fake listings and deposit scams look for people who can't visit first and are in a hurry."],
-  ["🧭", "Alone in a new city", "Housing is half of it. The other half is knowing anyone when you arrive."],
+  ["home", "Sight unseen", "Interns sign leases for a city they've never visited, often in a few weeks, from a few photos."],
+  ["alert", "Scams target them", "Fake listings and deposit scams look for people who can't visit first and are in a hurry."],
+  ["compass", "Alone in a new city", "Housing is half of it. The other half is knowing anyone when you arrive."],
 ];
 
 const TRUST = [
@@ -31,9 +32,9 @@ const TRUST = [
 ];
 
 const PRIVACY = [
-  ["📍", "Location stripped on the phone", "Photos are re-encoded with no metadata, so the GPS position a phone records never leaves the device."],
-  ["🗺️", "Approximate map pins", "Map positions are rounded to about 100 m. The exact address stays private until the poster shares it."],
-  ["🙈", "Profiles are opt-in", "Intern profiles are hidden until you choose to show yours, and only verified students can see them."],
+  ["pin", "Location stripped on the phone", "Photos are re-encoded with no metadata, so the GPS position a phone records never leaves the device."],
+  ["map", "Approximate map pins", "Map positions are rounded to about 100 m. The exact address stays private until the poster shares it."],
+  ["eyeOff", "Profiles are opt-in", "Intern profiles are hidden until you choose to show yours, and only verified students can see them."],
 ];
 
 const VIDEO_STEPS = [
@@ -80,10 +81,10 @@ function SectionTitle({ kicker, title, intro }: { kicker: string; title: string;
   );
 }
 
-function Pipeline({ title, color, steps }: { title: string; color: string; steps: string[][] }) {
+function Pipeline({ title, icon, color, steps }: { title: string; icon: IconName; color: string; steps: string[][] }) {
   return (
     <div style={{ ...card, borderColor: `${color}40` }}>
-      <div style={{ fontWeight: 700, fontSize: 16, color }}>{title}</div>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, fontWeight: 700, fontSize: 16, color }}><Icon name={icon} size={20} color={color} /> {title}</div>
       <ol style={{ listStyle: "none", padding: 0, margin: "16px 0 0", display: "grid", gap: 10 }}>
         {steps.map(([name, text], i) => (
           <li key={name} style={{ display: "grid", gridTemplateColumns: "34px minmax(0, 1fr)", gap: 12, alignItems: "start" }}>
@@ -114,7 +115,6 @@ export default function BuiltPage() {
   return (
     <div style={page}>
       <style>{FONTS}</style>
-      <div aria-hidden="true" style={{ position: "absolute", top: -200, left: "50%", transform: "translateX(-50%)", width: 900, height: 600, borderRadius: "50%", background: `radial-gradient(circle, ${ACCENT}1f, transparent 65%)`, pointerEvents: "none" }} />
       <div style={{ maxWidth: 1080, margin: "0 auto", padding: "0 20px 90px", position: "relative" }}>
         <SiteNav active="How it's built" />
 
@@ -132,7 +132,7 @@ export default function BuiltPage() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 14, marginTop: 40 }}>
           {STATS.map(([n, t]) => (
             <div key={t} style={{ ...card, padding: 20 }}>
-              <div style={{ fontFamily: serif, fontSize: 44, color: ACCENT, lineHeight: 1 }}>{n}</div>
+              <div style={{ fontSize: 38, fontWeight: 700, color: "#fff", lineHeight: 1, letterSpacing: "-0.02em" }}>{n}</div>
               <div style={{ color: muted, fontSize: 14, marginTop: 8, lineHeight: 1.5 }}>{t}</div>
             </div>
           ))}
@@ -142,8 +142,8 @@ export default function BuiltPage() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14 }}>
           {PROBLEMS.map(([icon, t, d]) => (
             <div key={t} style={card}>
-              <div style={{ fontSize: 26 }} aria-hidden="true">{icon}</div>
-              <div style={{ fontFamily: serif, fontSize: 22, marginTop: 10 }}>{t}</div>
+              <IconTile name={icon as IconName} color={ACCENT} />
+              <div style={{ fontSize: 18, fontWeight: 700, marginTop: 14 }}>{t}</div>
               <p style={{ color: muted, fontSize: 15, lineHeight: 1.6, marginTop: 6 }}>{d}</p>
             </div>
           ))}
@@ -153,7 +153,7 @@ export default function BuiltPage() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14 }}>
           {TRUST.map(([t, d]) => (
             <div key={t} style={card}>
-              <div style={{ fontWeight: 700, fontSize: 15 }}><span style={{ color: SUCCESS }}>✓</span> {t}</div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 700, fontSize: 15 }}><Icon name="checkCircle" size={18} color={SUCCESS} /> {t}</div>
               <p style={{ color: muted, fontSize: 14, lineHeight: 1.6, marginTop: 8 }}>{d}</p>
             </div>
           ))}
@@ -163,8 +163,8 @@ export default function BuiltPage() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14 }}>
           {PRIVACY.map(([icon, t, d]) => (
             <div key={t} style={card}>
-              <div style={{ fontSize: 26 }} aria-hidden="true">{icon}</div>
-              <div style={{ fontWeight: 700, fontSize: 16, marginTop: 10 }}>{t}</div>
+              <IconTile name={icon as IconName} color={BLUE} />
+              <div style={{ fontWeight: 700, fontSize: 16, marginTop: 14 }}>{t}</div>
               <p style={{ color: muted, fontSize: 14, lineHeight: 1.6, marginTop: 6 }}>{d}</p>
             </div>
           ))}
@@ -173,8 +173,8 @@ export default function BuiltPage() {
         <SectionTitle kicker="Swift · ListingMediaKit" title="One media pipeline for video and photos"
           intro="Phones produce messy media: 4K HEVC, sideways frames, 48-megapixel HEIC photos with GPS inside. A Swift package in the iPhone app prepares every file on the device before upload: inspect, check against a spec, normalize, package." />
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 14 }}>
-          <Pipeline title="🎥 Video tours · AVFoundation" color={ACCENT} steps={VIDEO_STEPS} />
-          <Pipeline title="🖼️ Listing photos · ImageIO" color={BLUE} steps={PHOTO_STEPS} />
+          <Pipeline title="Video tours · AVFoundation" icon="video" color={ACCENT} steps={VIDEO_STEPS} />
+          <Pipeline title="Listing photos · ImageIO" icon="image" color={BLUE} steps={PHOTO_STEPS} />
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 14, marginTop: 14 }}>
           <pre role="region" aria-label="Swift example: cancelling a video export" style={{ ...card, margin: 0, overflowX: "auto", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 13, lineHeight: 1.65, color: "#e8e8ef" }}>{CODE}</pre>
@@ -201,7 +201,7 @@ export default function BuiltPage() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))", gap: 14 }}>
           {NOTES.map(([t, d]) => (
             <div key={t} style={card}>
-              <div style={{ fontFamily: serif, fontSize: 22 }}>{t}</div>
+              <div style={{ fontSize: 17, fontWeight: 700 }}>{t}</div>
               <p style={{ color: muted, fontSize: 14, lineHeight: 1.65, marginTop: 8 }}>{d}</p>
             </div>
           ))}

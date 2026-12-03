@@ -71,7 +71,6 @@ export default function LoginPage() {
     <div style={page}>
       <style>{`@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap');
         input:focus{border-color:${ACCENT}!important;box-shadow:0 0 0 3px ${ACCENT}22}`}</style>
-      <div style={{ position: "fixed", bottom: "-15%", left: "-10%", width: 600, height: 600, borderRadius: "50%", background: `radial-gradient(circle, ${ACCENT}12, transparent 65%)`, pointerEvents: "none" }} />
 
       <div style={card}>
         <a href="/" style={{ color: "rgba(255,255,255,0.5)", fontSize: 13, textDecoration: "none" }}>← Back to InternNest</a>

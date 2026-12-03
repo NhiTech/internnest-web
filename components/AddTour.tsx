@@ -17,7 +17,7 @@ export default function AddTour({ listingId, replacing = false, onDone }: { list
   const [step, setStep] = useState("");
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
-  const title = replacing ? "🎥 Replace the video tour" : "🎥 Add a video tour";
+  const title = replacing ? "Replace the video tour" : "Add a video tour";
 
   if (!canAddTour()) {
     return (
@@ -75,7 +75,7 @@ export default function AddTour({ listingId, replacing = false, onDone }: { list
       <p style={{ fontSize: 13, color: "rgba(255,255,255,0.6)", marginTop: 6 }}>10 seconds to 2 minutes, at least 720p. Landscape works best.</p>
 
       {done ? (
-        <p style={{ color: SUCCESS, marginTop: 10 }}>✅ Tour uploaded! It shows on your listing once it&apos;s reviewed.</p>
+        <p style={{ color: SUCCESS, marginTop: 10 }}>Tour uploaded! It shows on your listing once it&apos;s reviewed.</p>
       ) : !picked ? (
         <button onClick={pick} style={btn}>Choose a video</button>
       ) : (
@@ -85,7 +85,7 @@ export default function AddTour({ listingId, replacing = false, onDone }: { list
           </div>
           {picked.checks.map((c, i) => (
             <div key={i} style={{ fontSize: 13, marginTop: 6, color: c.severity === "blocker" ? DANGER : WARNING }}>
-              {c.severity === "blocker" ? "❌" : "💡"} {c.message}
+              <b>{c.severity === "blocker" ? "Fix:" : "Tip:"}</b> {c.message}
             </div>
           ))}
           <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>

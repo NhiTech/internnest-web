@@ -45,7 +45,7 @@ export default function VerifyListing({ listingId, posterType }: Props) {
         {DOCS_FOR[posterType].map((docType, i) => (
           <label key={docType} style={{ display: "block", padding: 14, borderRadius: 12, border: `1px solid ${sent[docType] ? "#3ecf8e66" : "rgba(255,255,255,0.1)"}`, cursor: sent[docType] ? "default" : "pointer" }}>
             <div style={{ fontSize: 14, fontWeight: 600 }}>
-              {sent[docType] ? "✅ " : ""}{DOC_TYPES[docType].label}{i === 0 ? "" : " (recommended)"}
+              {sent[docType] ? "✓ " : ""}{DOC_TYPES[docType].label}{i === 0 ? "" : " (recommended)"}
             </div>
             <div style={{ fontSize: 12, color: "rgba(255,255,255,0.5)", marginTop: 4 }}>{DOC_TYPES[docType].hint}</div>
             {!sent[docType] && (

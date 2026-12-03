@@ -1,5 +1,7 @@
 "use client";
 
+import Icon from "@/components/Icon";
+
 import { useEffect, useMemo, useState } from "react";
 import SiteNav from "@/components/SiteNav";
 import { supabase, isSupabaseConfigured, checkSession } from "@/lib/supabase";
@@ -7,8 +9,8 @@ import { AccountKind, Profile, compatibility, getMyProfile, listPeople, myAccoun
 import { messagePerson, report } from "@/lib/conversations";
 import { ACCENT, CITIES, DANGER, FONTS, SUCCESS, WARNING, button, card, chip, ghostButton, input, page } from "@/lib/brand";
 
-const SCHEDULE: Record<string, string> = { early_bird: "🌅 Early bird", night_owl: "🌙 Night owl", flexible: "🔄 Flexible" };
-const SOCIAL: Record<string, string> = { quiet: "📚 Quiet", balanced: "⚖️ Balanced", social: "🎉 Social" };
+const SCHEDULE: Record<string, string> = { early_bird: "Early bird", night_owl: "Night owl", flexible: "Flexible" };
+const SOCIAL: Record<string, string> = { quiet: "Quiet", balanced: "Balanced", social: "Social" };
 const fmtDate = (d: string | null) => (d ? new Date(d + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "");
 
 // People & Roommates: verified students in a city, ranked by how well they'd fit as roommates.
@@ -84,14 +86,14 @@ export default function ConnectPage() {
                 {CITIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search school, company, interest…" style={{ ...input, flex: 1, minWidth: 200 }} />
-              <button onClick={() => setRoommatesOnly((v) => !v)} style={chip(roommatesOnly)}>🏠 Looking for roommates</button>
-              {me?.company && <button onClick={() => setSameCompany((v) => !v)} style={chip(sameCompany)}>🏢 Also at {me.company}</button>}
+              <button onClick={() => setRoommatesOnly((v) => !v)} style={chip(roommatesOnly)}>Looking for roommates</button>
+              {me?.company && <button onClick={() => setSameCompany((v) => !v)} style={chip(sameCompany)}>Also at {me.company}</button>}
             </div>
 
             {error && <p style={{ color: DANGER, marginTop: 14 }}>{error}</p>}
             {ranked.length === 0 && !error && (
               <div style={{ ...card, marginTop: 20, textAlign: "center", padding: 40, borderStyle: "dashed" }}>
-                <div style={{ fontSize: 32 }}>🌱</div>
+                <div style={{ display: "flex", justifyContent: "center" }}><Icon name="users" size={32} color="rgba(255,255,255,0.6)" /></div>
                 <p style={{ marginTop: 8, color: "rgba(255,255,255,0.6)" }}>No one here yet. Share InternNest with the interns at your company to get things started!</p>
               </div>
             )}
@@ -132,14 +134,14 @@ function PersonCard({ p, score, reasons, onSayHi }: { p: Profile; score?: number
 
       {(p.start_date || p.office_label) && (
         <div style={{ fontSize: 13, color: "rgba(255,255,255,0.7)" }}>
-          {p.start_date && p.end_date && <>🗓️ {fmtDate(p.start_date)} – {fmtDate(p.end_date)}</>}
-          {p.office_label && <> · 🏢 {p.office_label}</>}
+          {p.start_date && p.end_date && <>{fmtDate(p.start_date)} – {fmtDate(p.end_date)}</>}
+          {p.office_label && <> · {p.office_label}</>}
         </div>
       )}
       {p.bio && <p style={{ fontSize: 14, color: "rgba(255,255,255,0.75)", lineHeight: 1.5 }}>{p.bio}</p>}
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-        {p.looking_for_roommate && <Tag strong>🏠 Looking for a roommate{p.budget_max ? ` · up to $${p.budget_max}` : ""}</Tag>}
+        {p.looking_for_roommate && <Tag strong>Looking for a roommate{p.budget_max ? ` · up to $${p.budget_max}` : ""}</Tag>}
         {p.schedule && <Tag>{SCHEDULE[p.schedule]}</Tag>}
         {p.social && <Tag>{SOCIAL[p.social]}</Tag>}
         {p.interests.slice(0, 5).map((i) => <Tag key={i}>{i}</Tag>)}
@@ -147,7 +149,7 @@ function PersonCard({ p, score, reasons, onSayHi }: { p: Profile; score?: number
       {reasons.length > 0 && <div style={{ fontSize: 12, color: SUCCESS }}>✓ {reasons.join(" · ")}</div>}
 
       <div style={{ display: "flex", gap: 8, marginTop: "auto", paddingTop: 4 }}>
-        <button onClick={onSayHi} style={{ ...button, padding: "9px 18px", fontSize: 14 }}>👋 Say hi</button>
+        <button onClick={onSayHi} style={{ ...button, padding: "9px 18px", fontSize: 14 }}>Say hi</button>
         {url && <a href={url} target="_blank" rel="noopener noreferrer" style={{ ...ghostButton, textDecoration: "none", padding: "9px 14px" }}>LinkedIn ↗</a>}
       </div>
     </div>
@@ -184,7 +186,7 @@ function Composer({ to, onClose }: { to: Profile; onClose: () => void }) {
         {error && <p style={{ color: DANGER, fontSize: 13, marginTop: 8 }}>{error}</p>}
         <button onClick={send} disabled={busy || !msg.trim()} style={{ ...button, width: "100%", marginTop: 12, opacity: busy || !msg.trim() ? 0.6 : 1 }}>{busy ? "Sending…" : "Send"}</button>
         <p style={{ fontSize: 12, color: "rgba(255,255,255,0.45)", marginTop: 10, textAlign: "center" }}>
-          ⚠️ Meet in public first, and never send money before seeing a place in person.{" "}
+          Meet in public first, and never send money before seeing a place in person.{" "}
           {reporting ? <span style={{ color: WARNING }}>Reported. Thank you.</span> : <button onClick={sendReport} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.5)", textDecoration: "underline", cursor: "pointer", fontSize: 12 }}>Report profile</button>}
         </p>
       </div>

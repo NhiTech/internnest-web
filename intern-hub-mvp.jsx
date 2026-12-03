@@ -19,6 +19,7 @@ import { messageListingOwner, canMessageListing, QUICK_QUESTIONS } from "./lib/c
 import { supabase, isSupabaseConfigured } from "./lib/supabase";
 import { myAccountKind } from "./lib/profiles";
 import WaitlistForm from "./components/WaitlistForm";
+import Icon, { LogoMark } from "./components/Icon";
 import { loadSaved, setSaved } from "./lib/listings";
 import { HeroPreview, HowItWorks, WhyInternNest, LandlordBand, SectionTitle } from "./components/LandingSections";
 
@@ -159,7 +160,7 @@ const NeighborhoodCard = ({ n, index, cityColor, isHighlighted }) => {
       </div>
 
       <div style={{ padding: "10px 14px", borderRadius: 10, background: `${color}12`, marginBottom: 16, fontSize: 13, color: "var(--text-med)", fontStyle: "italic" }}>
-        ✨ {n.highlight}
+        {n.highlight}
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
@@ -170,7 +171,7 @@ const NeighborhoodCard = ({ n, index, cityColor, isHighlighted }) => {
       </div>
 
       <div style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 14, display: "flex", gap: 6, alignItems: "flex-start" }}>
-        <span>🚇</span><span>{n.transitNotes}</span>
+        <Icon name="train" size={15} /><span>{n.transitNotes}</span>
       </div>
 
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
@@ -209,7 +210,7 @@ const CityCard = ({ city, isSelected, onClick, index, sidebar }) => (
       minWidth: sidebar ? undefined : "fit-content",
     }}
   >
-    <span style={{ fontSize: 24 }}>{city.emoji}</span>
+    <span aria-hidden="true" style={{ width: 34, height: 34, borderRadius: 9, flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, letterSpacing: "0.04em", fontFamily: "'DM Sans', sans-serif", background: isSelected ? "rgba(255,255,255,0.18)" : "var(--surface-hover)", color: isSelected ? "#fff" : "var(--text-muted)" }}>{city.id.toUpperCase()}</span>
     <div>
       <div style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 18, fontWeight: 400, color: isSelected ? "#fff" : "var(--text)" }}>
         {city.name}
@@ -261,7 +262,7 @@ const ListingCard = ({ listing, cityColor, index, isHighlighted, onSelect, isSav
             // A photo first; without one, the tour's thumbnail with a play mark.
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={listing.photo || listing.tourThumbnail} alt={`${listing.photo ? "Photo" : "Video tour"} of ${listing.title}`} style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: 14 }} />
-            : listing.img}
+            : <Icon name="home" size={24} color={cityColor} />}
           {!listing.photo && listing.tourThumbnail && (
             <span aria-hidden="true" style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: 18, textShadow: "0 1px 4px rgba(0,0,0,0.6)" }}>▶</span>
           )}
@@ -275,11 +276,11 @@ const ListingCard = ({ listing, cityColor, index, isHighlighted, onSelect, isSav
           </div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
             <span style={{ display: "inline-block", padding: "2px 10px", borderRadius: 100, background: `${cityColor}18`, color: cityColor, fontSize: 11, fontWeight: 700, fontFamily: "'DM Sans', sans-serif" }}>
-              🗓️ Month-to-month
+              Month-to-month
             </span>
             {!isExample && (
               <span style={{ display: "inline-block", padding: "2px 10px", borderRadius: 100, background: "rgba(255,255,255,0.06)", color: "var(--text-muted)", fontSize: 11, fontWeight: 700, fontFamily: "'DM Sans', sans-serif" }}>
-                {listing.posterType === "landlord" ? "🏠 Landlord" : "🎓 Intern sublet"}
+                {listing.posterType === "landlord" ? "Landlord" : "Intern sublet"}
               </span>
             )}
           </div>
@@ -321,7 +322,7 @@ const ListingCard = ({ listing, cityColor, index, isHighlighted, onSelect, isSav
 
     {office && listing.commute && (
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 13, fontFamily: "'DM Sans', sans-serif" }}>
-        <span style={{ fontWeight: 700, color: "var(--text)" }}>🏢 {formatMiles(listing.commute.miles)} to {office.label}</span>
+        <span style={{ fontWeight: 700, color: "var(--text)" }}>{formatMiles(listing.commute.miles)} to {office.label}</span>
         <span style={{ color: "var(--text-muted)" }}>{bestCommuteLabel(listing.commute)}</span>
         <a href={directionsUrl(listing, office)} target="_blank" rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}
@@ -329,7 +330,7 @@ const ListingCard = ({ listing, cityColor, index, isHighlighted, onSelect, isSav
       </div>
     )}
     {office && !listing.commute && (
-      <div style={{ fontSize: 12, color: "var(--text-subtle)", fontFamily: "'DM Sans', sans-serif" }}>📍 No map location yet, so distance is unknown</div>
+      <div style={{ fontSize: 12, color: "var(--text-subtle)", fontFamily: "'DM Sans', sans-serif" }}>No map location yet, so distance is unknown</div>
     )}
 
     {listing.neighborhood && onNeighborhoodClick && (
@@ -344,7 +345,7 @@ const ListingCard = ({ listing, cityColor, index, isHighlighted, onSelect, isSav
         onMouseEnter={(e) => { e.currentTarget.style.opacity = "1"; }}
         onMouseLeave={(e) => { e.currentTarget.style.opacity = "0.8"; }}
       >
-        📍 {listing.neighborhood} · View neighborhood guide →
+        {listing.neighborhood} · View neighborhood guide →
       </button>
     )}
 
@@ -473,7 +474,7 @@ const TransportCard = ({ t, index, cityColor }) => (
         fontSize: 13, color: cityColor, marginTop: 8, fontFamily: "'DM Sans', sans-serif",
         fontStyle: "italic", opacity: 0.85,
       }}>
-        💡 {t.tip}
+        <b>Tip:</b> {t.tip}
       </div>
     </div>
   </div>
@@ -750,10 +751,10 @@ export default function InternHub() {
   };
 
   const tabs = [
-    { id: "housing", label: "Housing", icon: "🏠" },
-    { id: "neighborhoods", label: "Neighborhoods", icon: "🏙️" },
-    { id: "transport", label: "Transit", icon: "🚇" },
-    { id: "community", label: "Community", icon: "👥" },
+    { id: "housing", label: "Housing", icon: "home" },
+    { id: "neighborhoods", label: "Neighborhoods", icon: "pin" },
+    { id: "transport", label: "Transit", icon: "train" },
+    { id: "community", label: "Community", icon: "users" },
   ];
 
   const realListings = [
@@ -877,22 +878,6 @@ export default function InternHub() {
         }
       `}</style>
 
-      {/* Ambient background */}
-      <div style={{
-        position: "fixed", top: 0, left: 0, right: 0, bottom: 0, pointerEvents: "none", zIndex: 0,
-      }}>
-        <div style={{
-          position: "absolute", top: "-30%", right: "-10%", width: 600, height: 600,
-          borderRadius: "50%", background: `radial-gradient(circle, ${selectedCity.color}12 0%, transparent 70%)`,
-          transition: "background 0.8s ease", animation: "pulseGlow 6s ease-in-out infinite",
-        }} />
-        <div style={{
-          position: "absolute", bottom: "-20%", left: "-10%", width: 500, height: 500,
-          borderRadius: "50%", background: `radial-gradient(circle, ${selectedCity.color}08 0%, transparent 70%)`,
-          transition: "background 0.8s ease",
-        }} />
-      </div>
-
       <div className="inn-container" style={{ position: "relative", zIndex: 1, maxWidth: 1440, margin: "0 auto", padding: "0 32px" }}>
 
         {/* Header */}
@@ -901,14 +886,7 @@ export default function InternHub() {
           padding: "24px 0", animation: "slideDown 0.6s ease",
         }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <div style={{
-              width: 40, height: 40, borderRadius: 12,
-              background: `linear-gradient(135deg, ${selectedCity.color}, ${selectedCity.color}80)`,
-              display: "flex", alignItems: "center", justifyContent: "center",
-              fontSize: 20, transition: "background 0.5s ease",
-            }}>
-              ⌂
-            </div>
+            <LogoMark size={40} />
             <span style={{
               fontFamily: "'Instrument Serif', Georgia, serif",
               fontSize: 24, letterSpacing: "-0.02em", color: "var(--text)",
@@ -931,7 +909,7 @@ export default function InternHub() {
                 alignItems: "center", justifyContent: "center", transition: "all 0.2s ease",
               }}
             >
-              {darkMode ? "☀️" : "🌙"}
+              <Icon name={darkMode ? "sun" : "moon"} size={17} color="var(--text)" title={darkMode ? "Light mode" : "Dark mode"} />
             </button>
             {me ? (
               <>
@@ -979,8 +957,6 @@ export default function InternHub() {
           textAlign: "center", padding: "64px 0 40px", position: "relative",
           animation: "heroText 0.8s ease",
         }}>
-          <div aria-hidden style={{ position: "absolute", inset: "-40px 10% auto", height: 420, zIndex: -1, pointerEvents: "none",
-            background: `radial-gradient(closest-side, ${selectedCity.color}38, transparent)`, filter: "blur(40px)", animation: "blob 14s ease-in-out infinite" }} />
           <div style={{
             fontSize: 13, fontWeight: 600, color: selectedCity.color,
             letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 16,
@@ -1018,7 +994,7 @@ export default function InternHub() {
             <input
               value={heroQuery}
               onChange={(e) => setHeroQuery(e.target.value)}
-              placeholder="🏢 Where's your internship? e.g. 1 Hacker Way, Menlo Park"
+              placeholder="Where's your internship? e.g. 1 Hacker Way, Menlo Park"
               aria-label="Your internship office address"
               style={{ flex: 1, minWidth: 0, padding: "12px 18px", border: "none", background: "transparent", color: "var(--text)", fontSize: 15, fontFamily: "'DM Sans', sans-serif", outline: "none" }}
             />
@@ -1028,10 +1004,9 @@ export default function InternHub() {
           </form>
           {heroError && <div style={{ marginTop: 10, fontSize: 13, color: "#f0b34a" }}>{heroError}</div>}
           <div style={{ display: "flex", justifyContent: "center", gap: 18, flexWrap: "wrap", marginTop: 22, fontSize: 13, color: "var(--text-muted)", fontFamily: "'DM Sans', sans-serif" }}>
-            <span>✓ Every listing reviewed</span>
-            <span>🔒 Addresses stay private</span>
-            <span>🗺️ Sorted by your commute</span>
-            <span>🤝 Roommates who fit</span>
+            {[["checkCircle", "Every listing reviewed"], ["lock", "Addresses stay private"], ["map", "Sorted by your commute"], ["users", "Roommates who fit"]].map(([icon, text]) => (
+              <span key={text} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Icon name={icon} size={15} /> {text}</span>
+            ))}
           </div>
           <HeroPreview color={selectedCity.color} />
         </section>
@@ -1039,7 +1014,7 @@ export default function InternHub() {
         {/* Testimonials Marquee */}
         <div style={{ marginBottom: 44, marginTop: 8 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-subtle)", letterSpacing: "0.12em", textTransform: "uppercase", textAlign: "center", marginBottom: 18 }}>
-            Born from the struggles of previous interns
+            What interns told us
           </div>
           <div style={{ position: "relative", overflow: "hidden" }}>
             {/* fade masks */}
@@ -1077,7 +1052,7 @@ export default function InternHub() {
                     </span>
                     {q.city && (
                       <span style={{ fontSize: 12, color: "var(--text-subtle)", fontFamily: "'DM Sans', sans-serif" }}>
-                        📍 {q.city}
+                        {q.city}
                       </span>
                     )}
                   </div>
@@ -1135,16 +1110,16 @@ export default function InternHub() {
           animation: "fadeSlideUp 0.5s ease 0.2s both",
         }}>
           {[
-            { label: "Avg Rent", value: `$${selectedCity.avgRent}/mo`, icon: "💰" },
-            { label: "Listings", value: listingsLoading ? "…" : listingsFailed ? "—" : showingExamples ? "Opening soon" : filteredListings.length, icon: "🏠" },
-            { label: "Groups", value: (interestGroupsData[selectedCity.id] || []).length, icon: "👥" },
+            { label: "Avg Rent", value: `$${selectedCity.avgRent}/mo`, icon: "dollar" },
+            { label: "Listings", value: listingsLoading ? "…" : listingsFailed ? "—" : showingExamples ? "Opening soon" : filteredListings.length, icon: "home" },
+            { label: "Groups", value: (interestGroupsData[selectedCity.id] || []).length, icon: "users" },
           ].map((stat) => (
             <div key={stat.label} style={{
               flex: 1, minWidth: 140, background: "var(--surface)", borderRadius: 16,
               padding: "16px 20px", border: "1px solid var(--border-subtle)",
               display: "flex", alignItems: "center", gap: 12,
             }}>
-              <span style={{ fontSize: 22 }}>{stat.icon}</span>
+              <Icon name={stat.icon} size={22} color={selectedCity.color} />
               <div>
                 <div style={{ fontSize: 12, color: "var(--text-subtle)", marginBottom: 2 }}>{stat.label}</div>
                 <div style={{ fontSize: 20, fontWeight: 700, color: selectedCity.color, transition: "color 0.5s ease" }}>{stat.value}</div>
@@ -1173,7 +1148,7 @@ export default function InternHub() {
                 display: "flex", alignItems: "center", gap: 8,
               }}
             >
-              <span>{tab.icon}</span> {tab.label}
+              <Icon name={tab.icon} size={16} /> {tab.label}
               {tab.id === "housing" && savedListingIds.length > 0 && (
                 <span style={{
                   background: activeTab === "housing" ? "rgba(255,255,255,0.25)" : `${selectedCity.color}20`,
@@ -1199,7 +1174,7 @@ export default function InternHub() {
               {/* Office: the starting point for everything below */}
               <div style={{ marginBottom: 16, paddingBottom: 16, borderBottom: "1px solid var(--border-subtle)" }}>
                 <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text)", fontFamily: "'DM Sans', sans-serif", marginBottom: 4 }}>
-                  🏢 Where&apos;s your internship?
+                  Where&apos;s your internship?
                 </div>
                 <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 10 }}>
                   We&apos;ll show the places closest to your office first, with commute estimates.
@@ -1236,7 +1211,7 @@ export default function InternHub() {
                 </div>
                 {office && (
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: selectedCity.color }}>📍 {office.label}</span>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: selectedCity.color }}>{office.label}</span>
                     <span style={{ fontSize: 11, fontWeight: 700, color: "var(--text-subtle)", letterSpacing: "0.08em", textTransform: "uppercase", marginLeft: 6 }}>Within</span>
                     {RADIUS_CHOICES_MILES.map((r) => (
                       <button key={r} onClick={() => setRadiusMiles(r)} style={{
@@ -1270,7 +1245,7 @@ export default function InternHub() {
               />
               {searchPin && (
                 <div style={{ marginBottom: 10, fontSize: 12, color: selectedCity.color, fontWeight: 600, fontFamily: "'DM Sans', sans-serif" }}>
-                  📍 Showing "{searchPin.label}" on map
+                  Showing "{searchPin.label}" on map
                 </div>
               )}
 
@@ -1447,7 +1422,7 @@ export default function InternHub() {
                 display: "flex", justifyContent: "space-between", alignItems: "center",
               }}>
                 <span style={{ fontSize: 15, color: "var(--text-med)" }}>
-                  🏙️ Neighborhood guide for <strong style={{ color: selectedCity.color }}>{selectedCity.name}</strong> — scored by commute, safety, cost & walkability
+                  Neighborhood guide for <strong style={{ color: selectedCity.color }}>{selectedCity.name}</strong> — scored by commute, safety, cost & walkability
                 </span>
                 {activeNeighborhood && (
                   <button
@@ -1492,7 +1467,7 @@ export default function InternHub() {
               background: `${selectedCity.color}10`, border: `1px solid ${selectedCity.color}20`,
             }}>
               <span style={{ fontSize: 15, color: "var(--text-med)" }}>
-                🗺️ Getting around <strong style={{ color: selectedCity.color }}>{selectedCity.name}</strong> — curated transit tips from past interns
+                Getting around <strong style={{ color: selectedCity.color }}>{selectedCity.name}</strong> — curated transit tips from past interns
               </span>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -1511,7 +1486,7 @@ export default function InternHub() {
               background: `${selectedCity.color}10`, border: `1px solid ${selectedCity.color}20`,
             }}>
               <span style={{ fontSize: 15, color: "var(--text-med)" }}>
-                🎉 Connect with other interns in <strong style={{ color: selectedCity.color }}>{selectedCity.name}</strong>
+                Connect with other interns in <strong style={{ color: selectedCity.color }}>{selectedCity.name}</strong>
               </span>
             </div>
 
@@ -1522,7 +1497,7 @@ export default function InternHub() {
                 background: "linear-gradient(135deg, rgba(88,101,242,0.18), rgba(88,101,242,0.06))",
                 border: "1px solid rgba(88,101,242,0.4)",
               }}>
-                <span style={{ fontSize: 34 }}>💬</span>
+                <Icon name="message" size={30} color="#5865F2" />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 20, color: "var(--text)" }}>
                     Join the InternNest Discord
@@ -1541,7 +1516,7 @@ export default function InternHub() {
                 marginBottom: 24, padding: 22, borderRadius: 18,
                 background: "var(--surface)", border: "1px solid var(--border)",
               }}>
-                <span style={{ fontSize: 34 }}>🔒</span>
+                <Icon name="lock" size={30} color={selectedCity.color} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 20, color: "var(--text)" }}>
                     Discord: students only
@@ -1562,7 +1537,7 @@ export default function InternHub() {
               background: `linear-gradient(135deg, ${selectedCity.color}18, ${selectedCity.color}06)`,
               border: `1px solid ${selectedCity.color}30`,
             }}>
-              <span style={{ fontSize: 34 }}>🤝</span>
+              <Icon name="users" size={30} color={selectedCity.color} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 20, color: "var(--text)" }}>
                   Find your people
@@ -1618,13 +1593,7 @@ export default function InternHub() {
           flexWrap: "wrap", gap: 16,
         }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div style={{
-              width: 32, height: 32, borderRadius: 10,
-              background: `linear-gradient(135deg, ${selectedCity.color}, ${selectedCity.color}80)`,
-              display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16,
-            }}>
-              ⌂
-            </div>
+            <LogoMark size={32} />
             <span style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 18, color: "var(--text)" }}>InternNest</span>
           </div>
           <div style={{ fontSize: 13, color: "var(--text-subtle)", display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
@@ -1645,7 +1614,7 @@ export default function InternHub() {
           <div onClick={e => e.stopPropagation()} style={{ background: "#141420", border: "1px solid var(--border)", borderRadius: 22, padding: 28, maxWidth: 420, width: "100%", color: "var(--text)" }}>
             {contactSent ? (
               <div style={{ textAlign: "center" }}>
-                <div style={{ fontSize: 36 }}>✅</div>
+                <div style={{ display: "flex", justifyContent: "center" }}><Icon name="checkCircle" size={40} color="#22c55e" /></div>
                 <div style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 22, marginTop: 8 }}>Message sent!</div>
                 <div style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 8, lineHeight: 1.5 }}>
                   {contactFor.poster} will see your message and can reply in your InternNest inbox.
@@ -1693,7 +1662,7 @@ export default function InternHub() {
                   Send message
                 </button>
                 <div style={{ fontSize: 12, color: "var(--text-subtle)", marginTop: 10, textAlign: "center", lineHeight: 1.5 }}>
-                  Students only. ⚠️ Never send money (Zelle/Venmo/wire) before seeing and verifying the place in person.
+                  Students only. Never send money (Zelle/Venmo/wire) before seeing and verifying the place in person.
                 </div>
               </>
             )}
@@ -1705,7 +1674,7 @@ export default function InternHub() {
       {showComingSoon && (
         <div onClick={() => setShowComingSoon(false)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
           <div onClick={e => e.stopPropagation()} style={{ background: "#fff", borderRadius: 24, padding: "40px 36px", maxWidth: 380, width: "100%", textAlign: "center", boxShadow: "0 24px 60px rgba(0,0,0,0.15)" }}>
-            <div style={{ fontSize: 40, marginBottom: 16 }}>🚀</div>
+            <div style={{ display: "flex", justifyContent: "center", marginBottom: 16 }}><Icon name="home" size={40} color={selectedCity.color} /></div>
             <div style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 24, color: "#111", marginBottom: 10 }}>Coming Soon</div>
             <div style={{ fontSize: 15, color: "#6b7280", lineHeight: 1.6, marginBottom: 28 }}>We'll have this feature ready shortly! Stay tuned.</div>
             <button onClick={() => setShowComingSoon(false)} style={{ padding: "11px 32px", borderRadius: 100, border: "none", background: selectedCity.color, color: "#fff", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "'DM Sans', sans-serif" }}>Got it</button>
