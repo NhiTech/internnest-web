@@ -5,7 +5,7 @@ import ListingMediaKit
 
 /// Lets the web app add listing photos natively: pick several photos from the library, check each against the photo
 /// rules, and prepare them (HEIC or any format → upright sRGB JPEG, at most 2048 px, with the GPS location and all
-/// other metadata removed). The web side uploads the prepared files, as it does for tours. See lib/listings.ts.
+/// other metadata removed). The web side uploads the prepared files, as it does for tours. See lib/nativePhotos.ts.
 @objc(ListingPhotosPlugin)
 public class ListingPhotosPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControllerDelegate {
     public let identifier = "ListingPhotosPlugin"
@@ -48,9 +48,14 @@ public class ListingPhotosPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewContr
             let picker = PHPickerViewController(configuration: config)
             picker.delegate = self
             // Only one picker at a time: settle an earlier call instead of leaving its promise waiting forever.
+            // present() silently does nothing without a free view controller, which would leave the promise waiting.
+            guard let vc = self.bridge?.viewController, vc.presentedViewController == nil else {
+                call.reject("Couldn't open the photo library. Please try again.")
+                return
+            }
             self.pendingPick?.resolve(["photos": []])
             self.pendingPick = call
-            self.bridge?.viewController?.present(picker, animated: true)
+            vc.present(picker, animated: true)
         }
     }
 

@@ -175,48 +175,48 @@ export default function SignupPage() {
             </div>
 
             <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              <div><label style={label}>Full name</label>
-                <input required style={input} placeholder="Jordan Lee" value={f.name} onChange={set("name")} /></div>
+              <div><label style={label} htmlFor="signup-field-1">Full name</label>
+                <input id="signup-field-1" required style={input} placeholder="Jordan Lee" value={f.name} onChange={set("name")} /></div>
 
-              <div><label style={label}>{role === "intern" ? "School email (.edu)" : "Email"}</label>
-                <input required type="email" style={input} placeholder={role === "intern" ? "you@university.edu" : "you@property.com"} value={f.email} onChange={set("email")} />
+              <div><label style={label} htmlFor="signup-field-2">{role === "intern" ? "School email (.edu)" : "Email"}</label>
+                <input id="signup-field-2" required type="email" style={input} placeholder={role === "intern" ? "you@university.edu" : "you@property.com"} value={f.email} onChange={set("email")} />
                 {role === "intern" && f.email.includes("@") && isPersonal && <p style={{ color: "#f0b34a", fontSize: 12, marginTop: 6 }}>Personal emails can&apos;t be verified. Use your school email.</p>}
                 {role === "intern" && isEdu && <p style={{ color: "#3ecf8e", fontSize: 12, marginTop: 6 }}>✓ School emails are verified automatically.</p>}
                 {role === "intern" && emailDomain.includes(".") && !isEdu && !isPersonal && <p style={{ color: "#f0b34a", fontSize: 12, marginTop: 6 }}>InternNest is for students. If this isn&apos;t a school email, use your .edu email instead, or your account won&apos;t be verified.</p>}
                 {role === "landlord" && <p style={{ color: "rgba(255,255,255,0.45)", fontSize: 12, marginTop: 6 }}>After you post, upload proof of ownership or management to get verified.</p>}</div>
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 14 }}>
-                <div><label style={label}>School</label>
-                  <input style={input} placeholder="University of…" value={f.school} onChange={set("school")} /></div>
-                <div><label style={label}>Company</label>
-                  <input style={input} placeholder="e.g. Meta" value={f.company} onChange={set("company")} /></div>
+                <div><label style={label} htmlFor="signup-field-3">School</label>
+                  <input id="signup-field-3" style={input} placeholder="University of…" value={f.school} onChange={set("school")} /></div>
+                <div><label style={label} htmlFor="signup-field-4">Company</label>
+                  <input id="signup-field-4" style={input} placeholder="e.g. Meta" value={f.company} onChange={set("company")} /></div>
               </div>
 
-              <div><label style={label}>Internship city</label>
-                <select style={{ ...input, appearance: "none", cursor: "pointer" }} value={f.city} onChange={set("city")}>
+              <div><label style={label} htmlFor="signup-field-5">Internship city</label>
+                <select id="signup-field-5" style={{ ...input, appearance: "none", cursor: "pointer" }} value={f.city} onChange={set("city")}>
                   {CITIES.map((c) => <option key={c}>{c}</option>)}
                 </select></div>
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 14 }}>
-                <div><label style={label}>Start date</label>
-                  <input type="date" style={input} value={f.startDate} onChange={set("startDate")} /></div>
-                <div><label style={label}>End date</label>
-                  <input type="date" style={input} value={f.endDate} onChange={set("endDate")} /></div>
+                <div><label style={label} htmlFor="signup-field-6">Start date</label>
+                  <input id="signup-field-6" type="date" style={input} value={f.startDate} onChange={set("startDate")} /></div>
+                <div><label style={label} htmlFor="signup-field-7">End date</label>
+                  <input id="signup-field-7" type="date" style={input} value={f.endDate} onChange={set("endDate")} /></div>
               </div>
 
-              <div><label style={label}>Monthly budget ($)</label>
-                <input type="number" style={input} placeholder="2000" value={f.budget} onChange={set("budget")} /></div>
+              <div><label style={label} htmlFor="signup-field-8">Monthly budget ($)</label>
+                <input id="signup-field-8" type="number" style={input} placeholder="2000" value={f.budget} onChange={set("budget")} /></div>
 
-              <div><label style={label}>LinkedIn (optional — so others can connect)</label>
-                <input style={input} placeholder="linkedin.com/in/you" value={f.linkedin} onChange={set("linkedin")} /></div>
+              <div><label style={label} htmlFor="signup-field-9">LinkedIn (optional — so others can connect)</label>
+                <input id="signup-field-9" style={input} placeholder="linkedin.com/in/you" value={f.linkedin} onChange={set("linkedin")} /></div>
 
               <div>
-                <label style={label}>Interests (pick a few — helps you find your people)</label>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                <span style={label} id="signup-interests-label">Interests (pick a few — helps you find your people)</span>
+                <div role="group" aria-labelledby="signup-interests-label" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                   {INTERESTS.map((i) => {
                     const on = interests.includes(i);
                     return (
-                      <button type="button" key={i} onClick={() => toggleInterest(i)} style={{
+                      <button type="button" key={i} aria-pressed={on} onClick={() => toggleInterest(i)} style={{
                         padding: "7px 14px", borderRadius: 100, cursor: "pointer",
                         fontSize: 13, fontFamily: "'DM Sans', sans-serif",
                         background: on ? `${ACCENT}22` : "rgba(255,255,255,0.04)",
@@ -228,8 +228,8 @@ export default function SignupPage() {
                 </div>
               </div>
 
-              <div><label style={label}>Short bio (optional)</label>
-                <textarea style={{ ...input, minHeight: 70, resize: "vertical" }} placeholder="CS major who loves hiking and good coffee ☕" value={f.bio} onChange={set("bio")} /></div>
+              <div><label style={label} htmlFor="signup-field-10">Short bio (optional)</label>
+                <textarea id="signup-field-10" style={{ ...input, minHeight: 70, resize: "vertical" }} placeholder="CS major who loves hiking and good coffee ☕" value={f.bio} onChange={set("bio")} /></div>
 
               {error && <p style={{ color: "#ff6b6b", fontSize: 13 }}>{error}</p>}
 

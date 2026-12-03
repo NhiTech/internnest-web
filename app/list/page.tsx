@@ -67,16 +67,33 @@ export default function ListPage() {
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) =>
     setF({ ...f, [k]: e.target.value });
 
+  // Signed in means a real Supabase session. The browser-only profile counts only in the local demo (no database),
+  // because an old copy of it would otherwise let a signed-out poster fill the whole form and then fail.
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return;
-    supabase.auth.getUser().then(({ data }) => {
-      if (data.user) { setUserId(data.user.id); setSignedIn(true); }
-    });
-    try { if (localStorage.getItem("internnest_user")) setSignedIn(true); } catch {}
+    if (isSupabaseConfigured && supabase) {
+      supabase.auth.getUser().then(({ data }) => {
+        if (data.user) { setUserId(data.user.id); setSignedIn(true); }
+      }).catch(() => undefined);
+    } else {
+      try { if (localStorage.getItem("internnest_user")) setSignedIn(true); } catch {}
+    }
+  }, []);
+
+  // The form is saved as a draft on this device, so signing up partway (or closing the tab) doesn't lose it.
+  // Photos aren't saved: files can't go in localStorage.
+  const DRAFT_KEY = "internnest_listing_draft";
+  useEffect(() => {
+    try {
+      const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+      if (d && typeof d === "object" && d.f) {
+        setF((prev) => ({ ...prev, ...d.f }));
+        if (d.posterType === "landlord" || d.posterType === "intern") setPosterType(d.posterType);
+      }
+    } catch {}
   }, []);
   useEffect(() => {
-    try { if (localStorage.getItem("internnest_user")) setSignedIn(true); } catch {}
-  }, []);
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ f, posterType })); } catch {}
+  }, [f, posterType]);
 
   const attestOk = posterType === "landlord" ? attest1 : attest1 && attest2;
 
@@ -84,7 +101,7 @@ export default function ListPage() {
     e.preventDefault();
     setError("");
     if (!signedIn) {
-      window.location.href = posterType === "landlord" ? "/signup?role=landlord" : "/signup";
+      setError("needs_sign_in");
       return;
     }
     if (!attestOk) { setError("Please confirm the attestation(s) before posting."); return; }
@@ -163,6 +180,7 @@ export default function ListPage() {
     } else {
       setSending(false);
     }
+    try { localStorage.removeItem(DRAFT_KEY); } catch {}
     setStatus("done");
   };
 
@@ -223,59 +241,59 @@ export default function ListPage() {
             <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               {posterType === "landlord" && (
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 14 }}>
-                  <div><label style={label}>Your name / company</label>
-                    <input required style={input} placeholder="e.g. Bay Property Mgmt" value={f.landlordName} onChange={set("landlordName")} /></div>
-                  <div><label style={label}>Contact (email or phone)</label>
-                    <input required style={input} placeholder="you@company.com" value={f.landlordContact} onChange={set("landlordContact")} />
+                  <div><label style={label} htmlFor="list-field-1">Your name / company</label>
+                    <input id="list-field-1" required style={input} placeholder="e.g. Bay Property Mgmt" value={f.landlordName} onChange={set("landlordName")} /></div>
+                  <div><label style={label} htmlFor="list-field-2">Contact (email or phone)</label>
+                    <input id="list-field-2" required style={input} placeholder="you@company.com" value={f.landlordContact} onChange={set("landlordContact")} />
                     <p style={{ fontSize: 12, color: "rgba(255,255,255,0.45)", marginTop: 6 }}>🔒 Only our review team sees this. Interns message you through InternNest.</p></div>
                 </div>
               )}
 
-              <div><label style={label}>Title</label>
-                <input required style={input} placeholder="1BR near Meta, June–Aug" value={f.title} onChange={set("title")} /></div>
+              <div><label style={label} htmlFor="list-field-3">Title</label>
+                <input id="list-field-3" required style={input} placeholder="1BR near Meta, June–Aug" value={f.title} onChange={set("title")} /></div>
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 14 }}>
-                <div><label style={label}>Lease type</label>
-                  <select style={{ ...input, appearance: "none", cursor: "pointer" }} value={f.leaseType} onChange={set("leaseType")}>
+                <div><label style={label} htmlFor="list-field-4">Lease type</label>
+                  <select id="list-field-4" style={{ ...input, appearance: "none", cursor: "pointer" }} value={f.leaseType} onChange={set("leaseType")}>
                     <option value="sublease">Sublease</option>
                     <option value="month_to_month">Month-to-month</option>
                   </select></div>
-                <div><label style={label}>Size</label>
-                  <select style={{ ...input, appearance: "none", cursor: "pointer" }} value={f.size} onChange={set("size")}>
+                <div><label style={label} htmlFor="list-field-5">Size</label>
+                  <select id="list-field-5" style={{ ...input, appearance: "none", cursor: "pointer" }} value={f.size} onChange={set("size")}>
                     {SIZES.map((s) => <option key={s}>{s}</option>)}
                   </select></div>
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 14 }}>
-                <div><label style={label}>City</label>
-                  <select style={{ ...input, appearance: "none", cursor: "pointer" }} value={f.city} onChange={set("city")}>
+                <div><label style={label} htmlFor="list-field-6">City</label>
+                  <select id="list-field-6" style={{ ...input, appearance: "none", cursor: "pointer" }} value={f.city} onChange={set("city")}>
                     {CITIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select></div>
-                <div><label style={label}>Neighborhood</label>
-                  <input style={input} placeholder="e.g. Midtown" value={f.neighborhood} onChange={set("neighborhood")} /></div>
+                <div><label style={label} htmlFor="list-field-7">Neighborhood</label>
+                  <input id="list-field-7" style={input} placeholder="e.g. Midtown" value={f.neighborhood} onChange={set("neighborhood")} /></div>
               </div>
 
-              <div><label style={label}>Street address</label>
-                <input required style={input} placeholder="e.g. 1200 Main St, Apt 4B" value={f.address} onChange={set("address")} />
+              <div><label style={label} htmlFor="list-field-8">Street address</label>
+                <input id="list-field-8" required style={input} placeholder="e.g. 1200 Main St, Apt 4B" value={f.address} onChange={set("address")} />
                 <p style={{ fontSize: 12, color: "rgba(255,255,255,0.45)", marginTop: 6 }}>
                   🔒 Private. Interns only see the general area on the map; you choose when to share the exact address.
                 </p></div>
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 14 }}>
-                <div><label style={label}>Price / month ($)</label>
-                  <input required type="number" style={input} placeholder="2000" value={f.price} onChange={set("price")} /></div>
-                <div><label style={label}>Amenities (comma-separated)</label>
-                  <input style={input} placeholder="WiFi, Furnished, Parking" value={f.amenities} onChange={set("amenities")} /></div>
+                <div><label style={label} htmlFor="list-field-9">Price / month ($)</label>
+                  <input id="list-field-9" required type="number" min="1" step="1" inputMode="numeric" style={input} placeholder="2000" value={f.price} onChange={set("price")} /></div>
+                <div><label style={label} htmlFor="list-field-10">Amenities (comma-separated)</label>
+                  <input id="list-field-10" style={input} placeholder="WiFi, Furnished, Parking" value={f.amenities} onChange={set("amenities")} /></div>
               </div>
 
-              <div><label style={label}>Description</label>
-                <textarea style={{ ...input, minHeight: 110, resize: "vertical" }} maxLength={2000} value={f.description}
+              <div><label style={label} htmlFor="list-field-11">Description</label>
+                <textarea id="list-field-11" style={{ ...input, minHeight: 110, resize: "vertical" }} maxLength={2000} value={f.description}
                   onChange={(e) => setF({ ...f, description: e.target.value })}
                   placeholder="What's the place like? Who are the roommates? What's nearby? Anything interns should know (utilities, parking, quiet hours)?" />
               </div>
 
-              <div><label style={label}>Photos (up to {MAX_PHOTOS})</label>
-                <input type="file" accept="image/*" multiple onChange={(e) => addPhotos(e.target.files)}
+              <div><label style={label} htmlFor="list-field-12">Photos (up to {MAX_PHOTOS})</label>
+                <input id="list-field-12" type="file" accept="image/*" multiple onChange={(e) => addPhotos(e.target.files)}
                   style={{ fontSize: 13, color: "rgba(255,255,255,0.7)" }} />
                 {photos.length > 0 && (
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
@@ -293,10 +311,10 @@ export default function ListPage() {
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 14 }}>
-                <div><label style={label}>Available from *</label>
-                  <input required type="date" style={input} value={f.startDate} onChange={set("startDate")} /></div>
-                <div><label style={label}>Available until *</label>
-                  <input required type="date" style={input} value={f.endDate} onChange={set("endDate")} /></div>
+                <div><label style={label} htmlFor="list-field-13">Available from *</label>
+                  <input id="list-field-13" required type="date" style={input} value={f.startDate} onChange={set("startDate")} /></div>
+                <div><label style={label} htmlFor="list-field-14">Available until *</label>
+                  <input id="list-field-14" required type="date" style={input} value={f.endDate} onChange={set("endDate")} /></div>
               </div>
 
 
@@ -318,7 +336,13 @@ export default function ListPage() {
                 </label>
               )}
 
-              {error && <p style={{ color: "#ff6b6b", fontSize: 13 }}>{error}</p>}
+              {error === "needs_sign_in" ? (
+                <p role="alert" style={{ color: "#fff", fontSize: 14, lineHeight: 1.6, padding: "12px 14px", borderRadius: 12, background: `${ACCENT}1a`, border: `1px solid ${ACCENT}55` }}>
+                  Please sign up or log in to post. Your draft is saved on this device, so you can come right back and finish.{" "}
+                  <a href={posterType === "landlord" ? "/signup?role=landlord" : "/signup"} style={{ color: ACCENT, fontWeight: 700 }}>Sign up</a>{" · "}
+                  <a href="/login" style={{ color: ACCENT, fontWeight: 700 }}>Log in</a>
+                </p>
+              ) : error ? <p role="alert" style={{ color: "#ff6b6b", fontSize: 13 }}>{error}</p> : null}
 
               <button type="submit" disabled={sending} style={{ marginTop: 6, padding: "14px", borderRadius: 100, border: "none", background: ACCENT, color: "#fff", fontSize: 15, fontWeight: 700, cursor: sending ? "not-allowed" : "pointer", opacity: sending ? 0.6 : 1, boxShadow: `0 4px 24px ${ACCENT}40` }}>
                 {sending ? "Submitting…" : "Submit listing"}

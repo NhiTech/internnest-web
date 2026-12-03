@@ -110,7 +110,9 @@ export async function removeListingPhoto(listingId: string, photos: string[], pa
 
 export async function getListing(id: string): Promise<ListingRow | null> {
   if (!supabase) return null;
-  const { data } = await supabase.from("listings").select("*").eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("listings").select("*").eq("id", id).maybeSingle();
+  // A failed request is an error, not a missing listing, so the page can offer "Try again".
+  if (error) throw new Error(error.message);
   return (data as ListingRow) ?? null;
 }
 

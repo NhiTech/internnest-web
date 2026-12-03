@@ -30,15 +30,21 @@ export type PickedPhotos = {
 export async function pickNativePhotos(limit: number): Promise<PickedPhotos> {
   const { photos } = await ListingPhotos.pickPhotos({ limit });
   const out: PickedPhotos = { files: [], paths: [], notes: [] };
-  for (const p of photos) {
-    const label = `Photo ${p.index + 1}`;
-    if (p.error) { out.notes.push(`${label}: ${p.error}`); continue; }
-    for (const c of p.checks ?? []) out.notes.push(`${label}: ${c.message}`);
-    if (!p.uploadable || !p.path) continue;
-    // The web view reads the native file through Capacitor's local file URL.
-    const blob = await (await fetch(Capacitor.convertFileSrc(p.path))).blob();
-    out.files.push(new File([blob], `photo-${p.index + 1}.jpg`, { type: "image/jpeg" }));
-    out.paths.push(p.path);
+  try {
+    for (const p of photos) {
+      const label = `Photo ${p.index + 1}`;
+      if (p.error) { out.notes.push(`${label}: ${p.error}`); continue; }
+      for (const c of p.checks ?? []) out.notes.push(`${label}: ${c.message}`);
+      if (!p.uploadable || !p.path) continue;
+      // The web view reads the native file through Capacitor's local file URL.
+      const blob = await (await fetch(Capacitor.convertFileSrc(p.path))).blob();
+      out.files.push(new File([blob], `photo-${p.index + 1}.jpg`, { type: "image/jpeg" }));
+      out.paths.push(p.path);
+    }
+  } catch (err) {
+    // A file couldn't be read: delete every prepared photo from this pick, not just the ones already read.
+    await discardNativePhotos(photos.map((p) => p.path).filter((x): x is string => !!x));
+    throw err;
   }
   return out;
 }

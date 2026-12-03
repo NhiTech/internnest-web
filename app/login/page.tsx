@@ -83,8 +83,8 @@ export default function LoginPage() {
               Enter the email you signed up with. We&apos;ll send a 6-digit code.
             </p>
             <form onSubmit={sendCode} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              <div><label style={label}>Email</label>
-                <input required type="email" style={input} placeholder="you@university.edu" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <div><label style={label} htmlFor="login-field-1">Email</label>
+                <input id="login-field-1" required type="email" style={input} placeholder="you@university.edu" value={email} onChange={(e) => setEmail(e.target.value)} />
                 {email && !eduOk && <p style={{ color: "#f0b34a", fontSize: 12, marginTop: 6 }}>Enter a valid email address.</p>}</div>
               {error && <p style={{ color: "#ff6b6b", fontSize: 13 }}>{error}</p>}
               <button type="submit" disabled={busy} style={{ marginTop: 6, padding: "14px", borderRadius: 100, border: "none", background: ACCENT, color: "#fff", fontSize: 15, fontWeight: 700, cursor: busy ? "not-allowed" : "pointer", opacity: busy ? 0.6 : 1 }}>

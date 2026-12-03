@@ -7,3 +7,15 @@
     @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500;
   }
 }
+
+/* Keyboard users always see where they are. Many inputs set `outline: none` inline for mouse users, so this overrides
+   it only for keyboard focus (:focus-visible), not for clicks. */
+*:focus-visible {
+  outline: 2px solid #FF6B35 !important;
+  outline-offset: 2px;
+}
+
+/* Respect "reduce motion" for the hero and card animations. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

@@ -29,13 +29,13 @@ public class VideoTourPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControlle
         }
     }
 
-    /// Only files this plugin made: a picked copy (picked-…) or a prepared tour folder (tour-…), directly in tmp or,
+    /// Only files this plugin made: a picked copy (picked-video-…) or a prepared tour folder (tour-…), directly in tmp or,
     /// for a prepared tour's files, one level down.
     private static func isOurs(_ url: URL) -> Bool {
         let u = url.standardizedFileURL
         let parent = u.deletingLastPathComponent().standardizedFileURL
         if parent.path == tmp.path {
-            return u.lastPathComponent.hasPrefix("picked-") || u.lastPathComponent.hasPrefix("tour-")
+            return u.lastPathComponent.hasPrefix("picked-video-") || u.lastPathComponent.hasPrefix("tour-")
         }
         return parent.deletingLastPathComponent().standardizedFileURL.path == tmp.path && parent.lastPathComponent.hasPrefix("tour-")
     }
@@ -50,9 +50,14 @@ public class VideoTourPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControlle
             let picker = PHPickerViewController(configuration: config)
             picker.delegate = self
             // Only one picker at a time: settle an earlier call instead of leaving its promise waiting forever.
+            // present() silently does nothing without a free view controller, which would leave the promise waiting.
+            guard let vc = self.bridge?.viewController, vc.presentedViewController == nil else {
+                call.reject("Couldn't open the photo library. Please try again.")
+                return
+            }
             self.pendingPick?.resolve(["cancelled": true])
             self.pendingPick = call
-            self.bridge?.viewController?.present(picker, animated: true)
+            vc.present(picker, animated: true)
         }
     }
 
@@ -71,7 +76,7 @@ public class VideoTourPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControlle
                 return
             }
             let copy = FileManager.default.temporaryDirectory
-                .appendingPathComponent("picked-\(UUID().uuidString).\(url.pathExtension.isEmpty ? "mov" : url.pathExtension)")
+                .appendingPathComponent("picked-video-\(UUID().uuidString).\(url.pathExtension.isEmpty ? "mov" : url.pathExtension)")
             do {
                 try FileManager.default.copyItem(at: url, to: copy)
             } catch {
@@ -89,6 +94,8 @@ public class VideoTourPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControlle
                         "uploadable": TourSpec.standard.isUploadable(report),
                     ])
                 } catch {
+                    // The copy can be hundreds of MB: don't leave it for the daily sweep.
+                    try? FileManager.default.removeItem(at: copy)
                     call.reject(error.localizedDescription, nil, error)
                 }
             }
@@ -103,7 +110,7 @@ public class VideoTourPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControlle
         }
         let source = URL(fileURLWithPath: path)
         // Only a copy this plugin picked can be prepared.
-        guard Self.isOurs(source), source.lastPathComponent.hasPrefix("picked-") else {
+        guard Self.isOurs(source), source.lastPathComponent.hasPrefix("picked-video-") else {
             call.reject("Pick the video again.")
             return
         }
@@ -142,9 +149,12 @@ public class VideoTourPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControlle
         call.resolve()
     }
 
-    private static func json(_ r: VideoReport) -> [String: Any] {
+    // A pure helper: safe to call from any thread, so it isn't tied to the main actor.
+    nonisolated private static func json(_ r: VideoReport) -> [String: Any] {
         [
-            "durationSeconds": r.durationSeconds, "width": r.width, "height": r.height, "frameRate": r.frameRate,
+            // JSON can't carry NaN or infinity (an unreadable duration), so send 0; the checks already block such a video.
+            "durationSeconds": r.durationSeconds.isFinite ? r.durationSeconds : 0, "width": r.width, "height": r.height,
+            "frameRate": r.frameRate.isFinite ? r.frameRate : 0,
             "codec": r.codecName, "hasAudio": r.hasAudio, "fileSizeBytes": r.fileSizeBytes,
         ]
     }

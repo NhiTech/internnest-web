@@ -14,7 +14,10 @@ const ApartmentMap = dynamic(() => import("@/components/ApartmentMap"), { ssr: f
 const fmt = (d: string | null) => (d ? new Date(d + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "");
 
 export default function ListingPage() {
-  const [state, setState] = useState<"loading" | "missing" | "ready">("loading");
+  const [state, setState] = useState<"loading" | "missing" | "error" | "ready">("loading");
+  const [reporting, setReporting] = useState(false);
+  const [reason, setReason] = useState("");
+  const [loadTry, setLoadTry] = useState(0);
   const [l, setL] = useState<ListingRow | null>(null);
   const [photo, setPhoto] = useState(0);
   const [office, setOffice] = useState<Place | null>(null);
@@ -26,7 +29,9 @@ export default function ListingPage() {
 
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("id");
-    if (!id) { setState("missing"); return; }
+    // Listing ids are uuids; anything else is a bad link, not a network problem.
+    if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) { setState("missing"); return; }
+    setState("loading");
     getListing(id).then(async (row) => {
       if (!row) { setState("missing"); return; }
       setL(row);
@@ -35,20 +40,24 @@ export default function ListingPage() {
         const o = JSON.parse(localStorage.getItem(`internnest_office_${row.city_id}`) || "null");
         if (o && typeof o.lat === "number") setOffice(o);
       } catch {}
-      const all = await loadSaved();
+      // Saved listings are a nice-to-have: if they can't load, the listing still shows.
+      const all = await loadSaved().catch(() => [] as (string | number)[]);
       setSavedAll(all);
       setSavedState(all.includes(row.id));
       setState("ready");
-    });
-  }, []);
+    }).catch(() => setState("error")); // offline or the database is unreachable: say so, don't spin forever
+  }, [loadTry]);
 
   if (state !== "ready" || !l) {
     return (
       <div style={page}><style>{FONTS}</style>
         <div style={{ maxWidth: 1100, margin: "0 auto", padding: "0 20px" }}>
           <SiteNav />
-          <p style={{ color: "rgba(255,255,255,0.6)" }}>{state === "loading" ? "Loading…" : "This listing isn't available."}</p>
-          {state === "missing" && <a href="/" style={{ color: ACCENT }}>← Back to housing</a>}
+          <p role={state === "loading" ? "status" : "alert"} style={{ color: "rgba(255,255,255,0.6)" }}>
+            {state === "loading" ? "Loading…" : state === "error" ? "We couldn't load this listing. Check your connection and try again." : "This listing isn't available."}
+          </p>
+          {state === "error" && <button onClick={() => setLoadTry((n) => n + 1)} style={{ ...ghostButton, marginRight: 12 }}>Try again</button>}
+          {state !== "loading" && <a href="/" style={{ color: ACCENT }}>← Back to housing</a>}
         </div>
       </div>
     );
@@ -66,16 +75,26 @@ export default function ListingPage() {
   };
   const send = async () => {
     setNote("");
-    const r = await messageListingOwner(l.id, msg);
-    if (r.ok) window.location.href = `/inbox?c=${r.conversationId}`;
-    else if (r.reason === "sign_in") window.location.href = "/signup";
-    else setNote(r.message ?? "Couldn't send.");
+    try {
+      const r = await messageListingOwner(l.id, msg);
+      if (r.ok) window.location.href = `/inbox?c=${r.conversationId}`;
+      else if (r.reason === "sign_in") window.location.href = "/signup";
+      else setNote(r.message ?? "Couldn't send.");
+    } catch {
+      setNote("Couldn't send. Check your connection and try again.");
+    }
   };
   const flag = async () => {
-    const reason = window.prompt("What's wrong with this listing? (e.g. fake photos, asked for money upfront)");
-    if (!reason) return;
-    try { await report(reason, { listingId: l.id }); setNote("Thanks, our team will review this listing."); }
-    catch (e) { setNote(e instanceof Error ? e.message : "Couldn't report."); }
+    const text = reason.trim();
+    if (!text) return;
+    try {
+      await report(text, { listingId: l.id });
+      setReporting(false);
+      setReason("");
+      setNote("Thanks, our team will review this listing.");
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : "Couldn't report.");
+    }
   };
 
   return (
@@ -191,7 +210,20 @@ export default function ListingPage() {
               <div>• See the place (or a live video call) before paying anything</div>
               <div>• Never pay by Zelle, wire, gift card or crypto</div>
               <div>• Get a written sublease, and check the landlord allows it</div>
-              <button onClick={flag} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.5)", textDecoration: "underline", cursor: "pointer", padding: 0, marginTop: 8, fontSize: 13 }}>Report this listing</button>
+              {!reporting ? (
+                <button onClick={() => setReporting(true)} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.5)", textDecoration: "underline", cursor: "pointer", padding: 0, marginTop: 8, fontSize: 13 }}>Report this listing</button>
+              ) : (
+                <div style={{ marginTop: 10 }}>
+                  <label htmlFor="report-reason" style={{ display: "block", fontSize: 13, color: "#fff", marginBottom: 6 }}>What&apos;s wrong with this listing?</label>
+                  <textarea id="report-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} autoFocus
+                    placeholder="e.g. fake photos, asked for money upfront"
+                    style={{ width: "100%", boxSizing: "border-box", minHeight: 70, padding: 10, borderRadius: 10, border: "1px solid rgba(255,255,255,0.15)", background: "rgba(255,255,255,0.04)", color: "#fff", fontSize: 13, fontFamily: "inherit" }} />
+                  <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                    <button onClick={flag} disabled={!reason.trim()} style={{ ...button, padding: "8px 16px", fontSize: 13, opacity: reason.trim() ? 1 : 0.5 }}>Send report</button>
+                    <button onClick={() => { setReporting(false); setReason(""); }} style={{ ...ghostButton, padding: "8px 16px", fontSize: 13 }}>Cancel</button>
+                  </div>
+                </div>
+              )}
             </div>
           </aside>
         </div>
