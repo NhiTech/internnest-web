@@ -388,7 +388,8 @@ const ListingCard = ({ listing, cityColor, index, isHighlighted, onSelect, isSav
         )}
       </div>
       <div style={{ display: "flex", gap: 8 }}>
-        <button
+        {/* Examples aren't real places, so there's no one to contact. */}
+        {!isExample && <button
           onClick={(e) => { e.stopPropagation(); onContact && onContact(listing); }}
           style={{
             padding: "8px 20px", borderRadius: 100, border: `1px solid ${cityColor}40`,
@@ -397,7 +398,7 @@ const ListingCard = ({ listing, cityColor, index, isHighlighted, onSelect, isSav
           }}
         >
           Contact
-        </button>
+        </button>}
         {typeof listing.id === "string" && (
           <a href={`/listing?id=${listing.id}`} onClick={(e) => e.stopPropagation()}
             style={{ padding: "8px 18px", borderRadius: 100, background: `${cityColor}20`, color: cityColor, fontSize: 13, fontWeight: 600, textDecoration: "none", fontFamily: "'DM Sans', sans-serif" }}>
@@ -550,6 +551,9 @@ export default function InternHub() {
   const [citiesData, setCitiesData] = useState(CITIES);
   // Sample listings only without a database (local development). Live, a city starts empty until its real listings load.
   const [listingsData, setListingsData] = useState(isSupabaseConfigured ? {} : LISTINGS);
+  // Per city: undefined while loading, "loaded" after a successful read, "error" if it failed. Examples show only once
+  // we know a city is empty, so they never flash before real listings or pose as a city's listings when offline.
+  const [listingStatus, setListingStatus] = useState({});
   const [transportData, setTransportData] = useState(TRANSPORT);
   const [interestGroupsData, setInterestGroupsData] = useState(INTEREST_GROUPS);
 
@@ -570,11 +574,17 @@ export default function InternHub() {
     if (!selectedCity) return;
     async function loadCityData() {
       const cid = selectedCity.id;
-      const lData = await getListings(cid);
+      // Listings first, on their own, so they don't wait for transit and groups.
+      try {
+        const lData = await getListings(cid);
+        setListingsData(prev => ({ ...prev, [cid]: lData }));
+        setListingStatus(prev => ({ ...prev, [cid]: "loaded" }));
+      } catch {
+        setListingStatus(prev => ({ ...prev, [cid]: "error" }));
+      }
       const tData = await getTransport(cid);
       const gData = await getInterestGroups(cid);
 
-      setListingsData(prev => ({ ...prev, [cid]: lData }));
       setTransportData(prev => ({ ...prev, [cid]: tData.length > 0 ? tData : prev[cid] }));
       setInterestGroupsData(prev => ({ ...prev, [cid]: gData.length > 0 ? gData : prev[cid] }));
     }
@@ -750,8 +760,12 @@ export default function InternHub() {
     ...(listingsData[selectedCity.id] || []),
     ...localListings.filter(l => l.cityId === selectedCity.id),
   ];
-  // Until a city has real listings, show a few clearly labeled examples so visitors can see how it works.
-  const showingExamples = realListings.length === 0;
+  // Until a city has real listings, show a few clearly labeled examples so visitors can see how it works. Without a
+  // database (local demo) the built-in samples are the listings, so status counts as loaded.
+  const cityStatus = isSupabaseConfigured ? listingStatus[selectedCity.id] : "loaded";
+  const listingsLoading = cityStatus === undefined && realListings.length === 0;
+  const listingsFailed = cityStatus === "error" && realListings.length === 0;
+  const showingExamples = !listingsLoading && realListings.length === 0;
   const listings = showingExamples ? (EXAMPLE_LISTINGS[selectedCity.id] || []) : realListings;
   const neighborhoods = [...new Set(listings.map(l => l.neighborhood).filter(Boolean))];
   const searchMatchesAnyListing = !searchQuery || listings.some(l => l.title.toLowerCase().includes(searchQuery.toLowerCase()));
@@ -1122,7 +1136,7 @@ export default function InternHub() {
         }}>
           {[
             { label: "Avg Rent", value: `$${selectedCity.avgRent}/mo`, icon: "💰" },
-            { label: "Listings", value: showingExamples ? "Opening soon" : filteredListings.length, icon: "🏠" },
+            { label: "Listings", value: listingsLoading ? "…" : listingsFailed ? "—" : showingExamples ? "Opening soon" : filteredListings.length, icon: "🏠" },
             { label: "Groups", value: (interestGroupsData[selectedCity.id] || []).length, icon: "👥" },
           ].map((stat) => (
             <div key={stat.label} style={{
@@ -1318,7 +1332,7 @@ export default function InternHub() {
             {/* Listing count + clear highlight */}
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
               <span style={{ fontSize: 13, color: "var(--text-subtle)", fontFamily: "'DM Sans', sans-serif" }}>
-                {nearbyListings.length} listing{nearbyListings.length !== 1 ? "s" : ""}{office ? ` near ${office.label}` : ""}
+                {nearbyListings.length} {showingExamples ? "example" : "listing"}{nearbyListings.length !== 1 ? "s" : ""}{office ? ` near ${office.label}` : ""}
               </span>
               {office && outsideCount > 0 && (
                 <button onClick={() => setShowOutside(v => !v)} style={{
@@ -1351,7 +1365,9 @@ export default function InternHub() {
                   );
                   const examplesNote = showingExamples && displayListings.length > 0 && (
                     <div key="examples-note" role="note" style={{ padding: "18px 20px", borderRadius: 18, border: `1px solid ${selectedCity.color}40`, background: `${selectedCity.color}0d`, color: "var(--text)", fontSize: 14, lineHeight: 1.55 }}>
-                      <b>Preview:</b> real listings in {selectedCity.name} open soon. These examples show what a listing looks like; they aren&apos;t real places.
+                      {listingsFailed
+                        ? <><b>We couldn&apos;t load listings right now.</b> Check your connection and refresh. Meanwhile, these examples show what a listing looks like; they aren&apos;t real places.</>
+                        : <><b>Preview:</b> real listings in {selectedCity.name} open soon. These examples show what a listing looks like; they aren&apos;t real places.</>}
                       <WaitlistForm cityId={selectedCity.id} cityName={selectedCity.name} color={selectedCity.color} />
                     </div>
                   );
@@ -1362,10 +1378,12 @@ export default function InternHub() {
                       textAlign: "center", padding: 60, color: "var(--text-muted)",
                       fontSize: 16, borderRadius: 20, border: "1px dashed var(--border)",
                     }}>
-                      {office && outsideCount > 0
+                      {listingsLoading
+                        ? <span role="status">Loading listings…</span>
+                        : office && outsideCount > 0
                         ? `No listings within ${radiusMiles} mi of ${office.label}. Try a bigger radius.`
                         : `No listings in ${selectedCity.name} yet. Get notified when it opens, or be the first to list your place.`}
-                      {!(office && outsideCount > 0) && <WaitlistForm cityId={selectedCity.id} cityName={selectedCity.name} color={selectedCity.color} />}
+                      {!listingsLoading && !(office && outsideCount > 0) && <WaitlistForm cityId={selectedCity.id} cityName={selectedCity.name} color={selectedCity.color} />}
                     </div>
                   );
                 })()}

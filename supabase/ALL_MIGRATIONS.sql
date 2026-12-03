@@ -1327,8 +1327,9 @@ end $$;
 -- ═════ migrations/20261201_account_kind_on_confirm.sql ═════
 -- Student status from a confirmed email only. Run after 20261130_prelaunch_security.sql. Safe to run more than once.
 --
--- Before: an account became 'student' the moment its auth.users row was inserted, before the email was confirmed. With
--- password sign-up or "Confirm email" switched off in Supabase, anyone could claim someone@school.edu. Now:
+-- Before: an account became 'student' the moment its auth.users row was inserted, before the email was confirmed, so
+-- with password sign-up anyone could claim someone@school.edu. Now (this also needs "Confirm email" switched ON in
+-- Supabase Auth: with it off, Supabase marks every email confirmed at sign-up and nothing here can tell):
 -- 1. A new account is 'unverified' until its email is confirmed.
 -- 2. When the email is confirmed (or changes and is confirmed again), the kind is set from that email: a school email
 --    makes a student, any other email makes the account unverified. Landlords keep their kind: an admin grants it after
@@ -1366,6 +1367,13 @@ begin
    where user_id = new.id;
   return new;
 end $$;
+
+-- 3. Existing accounts made 'student' before their email was confirmed go back to unverified (they become students
+--    again the moment they confirm).
+update public.accounts a
+   set kind = 'unverified', verified_at = null
+  from auth.users u
+ where u.id = a.user_id and a.kind = 'student' and u.email_confirmed_at is null;
 
 drop trigger if exists sync_account_kind on auth.users;
 create trigger sync_account_kind

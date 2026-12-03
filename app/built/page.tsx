@@ -177,7 +177,7 @@ export default function BuiltPage() {
           <Pipeline title="🖼️ Listing photos · ImageIO" color={BLUE} steps={PHOTO_STEPS} />
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 14, marginTop: 14 }}>
-          <pre aria-label="Swift example: cancelling a video export" style={{ ...card, margin: 0, overflowX: "auto", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 13, lineHeight: 1.65, color: "#e8e8ef" }}>{CODE}</pre>
+          <pre role="region" aria-label="Swift example: cancelling a video export" style={{ ...card, margin: 0, overflowX: "auto", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 13, lineHeight: 1.65, color: "#e8e8ef" }}>{CODE}</pre>
           <div style={card}>
             <div style={{ fontWeight: 700, fontSize: 15 }}>Tested like a delivery pipeline</div>
             <ul style={{ margin: "10px 0 0", paddingLeft: 18, color: muted, fontSize: 14, lineHeight: 1.75 }}>

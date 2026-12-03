@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { supabase, isSupabaseConfigured, checkSession } from "@/lib/supabase";
 import VerifyListing from "@/components/VerifyListing";
 import AddTour from "@/components/AddTour";
 import { MAX_PHOTOS, photoProblem, preparePhoto, uploadListingPhotos } from "@/lib/listings";
@@ -71,16 +71,18 @@ export default function ListPage() {
   // because an old copy of it would otherwise let a signed-out poster fill the whole form and then fail.
   useEffect(() => {
     if (isSupabaseConfigured && supabase) {
-      supabase.auth.getUser().then(({ data }) => {
-        if (data.user) { setUserId(data.user.id); setSignedIn(true); }
-      }).catch(() => undefined);
+      // checkSession keeps an offline, signed-in poster signed in (the post itself will say if it can't be sent).
+      checkSession().then(({ user }) => {
+        if (user) { setUserId(user.id); setSignedIn(true); }
+      });
     } else {
       try { if (localStorage.getItem("internnest_user")) setSignedIn(true); } catch {}
     }
   }, []);
 
   // The form is saved as a draft on this device, so signing up partway (or closing the tab) doesn't lose it.
-  // Photos aren't saved: files can't go in localStorage.
+  // Not saved: photos (files can't go in localStorage), and the private street address and landlord contact, which
+  // shouldn't sit on a possibly shared device. The draft is cleared after posting and on log out.
   const DRAFT_KEY = "internnest_listing_draft";
   useEffect(() => {
     try {
@@ -92,7 +94,9 @@ export default function ListPage() {
     } catch {}
   }, []);
   useEffect(() => {
-    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ f, posterType })); } catch {}
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { address, landlordContact, ...safe } = f;
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ f: safe, posterType })); } catch {}
   }, [f, posterType]);
 
   const attestOk = posterType === "landlord" ? attest1 : attest1 && attest2;

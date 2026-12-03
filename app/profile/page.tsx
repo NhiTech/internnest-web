@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import SiteNav from "@/components/SiteNav";
 import MyListings from "@/components/MyListings";
 import { Billing, FREE_UNTIL, MAX_REFERRAL_SEASONS, PLANS, STRIPE_ENABLED, Subscription, myBilling, mySubscription, referralLink, seasonOf, startCheckout } from "@/lib/billing";
-import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { supabase, isSupabaseConfigured, checkSession } from "@/lib/supabase";
 import { geocode, approximate } from "@/lib/geo";
 import {
   AccountKind, EMPTY_PROFILE, INTERESTS, Profile, SKILLS, getMyProfile, myAccountKind, saveMyProfile,
@@ -51,8 +51,10 @@ export default function ProfilePage() {
 
     if (!isSupabaseConfigured || !supabase) { setState("signed_out"); return; }
     (async () => {
-      const { data } = await supabase!.auth.getUser();
-      if (!data.user) { setState("signed_out"); return; }
+      const { user, offline } = await checkSession();
+      if (offline) throw new Error("offline"); // handled below: a note instead of a sign-up prompt that would mislead
+      if (!user) { setState("signed_out"); return; }
+      const data = { user };
       const k = await myAccountKind();
       setKind(k);
       setIsLandlordView(k === "landlord" || (k !== "student" && data.user.user_metadata?.role === "landlord"));
@@ -144,14 +146,20 @@ export default function ProfilePage() {
 
         {state === "loading" && <p style={{ color: "rgba(255,255,255,0.5)" }}>Loading…</p>}
 
-        {state === "signed_out" && (
+        {state === "signed_out" && discordNote.startsWith("Couldn't reach") && (
+          <div role="alert" style={{ ...card, textAlign: "center", padding: 40 }}>
+            <div style={{ fontSize: 40 }}>📡</div>
+            <p style={{ color: "rgba(255,255,255,0.75)", marginTop: 8 }}>{discordNote}</p>
+            <a href="/profile" style={{ ...button, display: "inline-block", marginTop: 18, textDecoration: "none" }}>Try again</a>
+          </div>
+        )}
+        {state === "signed_out" && !discordNote.startsWith("Couldn't reach") && (
           <div style={{ ...card, textAlign: "center", padding: 40 }}>
             <div style={{ fontSize: 40 }}>👤</div>
             <h1 style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 30, fontWeight: 400, marginTop: 10 }}>Your intern profile</h1>
             <p style={{ color: "rgba(255,255,255,0.55)", marginTop: 8 }}>Sign up to find roommates and meet interns in your city.</p>
             <a href="/signup" style={{ ...button, display: "inline-block", marginTop: 18, textDecoration: "none" }}>Sign up →</a>
             <p style={{ marginTop: 12, fontSize: 13 }}><a href="/login" style={{ color: "rgba(255,255,255,0.6)" }}>Already have an account? Log in</a></p>
-            {discordNote.startsWith("Couldn't reach") && <p role="alert" style={{ color: WARNING, fontSize: 13, marginTop: 12 }}>{discordNote}</p>}
           </div>
         )}
 

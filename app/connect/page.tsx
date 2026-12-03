@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import SiteNav from "@/components/SiteNav";
-import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { supabase, isSupabaseConfigured, checkSession } from "@/lib/supabase";
 import { AccountKind, Profile, compatibility, getMyProfile, listPeople, myAccountKind } from "@/lib/profiles";
 import { messagePerson, report } from "@/lib/conversations";
 import { ACCENT, CITIES, DANGER, FONTS, SUCCESS, WARNING, button, card, chip, ghostButton, input, page } from "@/lib/brand";
@@ -26,8 +26,9 @@ export default function ConnectPage() {
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) { setState("signed_out"); return; }
     (async () => {
-      const { data } = await supabase!.auth.getUser();
-      if (!data.user) { setState("signed_out"); return; }
+      const { user, offline } = await checkSession();
+      if (offline) throw new Error("offline"); // signed in or not, nothing can load: say so below
+      if (!user) { setState("signed_out"); return; }
       const kind: AccountKind | null = await myAccountKind();
       if (kind !== "student") { setState("not_verified"); return; }
       const mine = await getMyProfile().catch(() => null);
@@ -68,7 +69,7 @@ export default function ConnectPage() {
 
         {state === "loading" && <p style={{ marginTop: 24, color: "rgba(255,255,255,0.5)" }}>Loading…</p>}
         {state === "signed_out" && (
-          <Notice text={error || "Sign up with your school email to meet other students."} cta={["Sign up →", "/signup"]} />
+          <Notice text={error || "Sign up with your school email to meet other students."} cta={error ? ["Try again", "/connect"] : ["Sign up →", "/signup"]} />
         )}
         {state === "not_verified" && (
           <Notice text="Only verified students can see other students. Sign up with your school (.edu) email to get verified." cta={["Back to housing", "/"]} />

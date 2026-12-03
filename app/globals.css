@@ -19,3 +19,7 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Decorative glows are wider than a phone screen; never let them make a page scroll sideways. `clip` (unlike
+   `hidden`) doesn't create a scroll container, so sticky elements keep working. */
+html, body { overflow-x: clip; }

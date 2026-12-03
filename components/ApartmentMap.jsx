@@ -222,7 +222,9 @@ export default function ApartmentMap({ listings, cityColor, darkMode, cityId, on
             <Marker
               key={l.id}
               position={[l.lat, l.lng]}
-              icon={makeIcon(office && l.commute && l.commute.miles > radiusMiles ? "#9a9aa8" : cityColor, isHighlighted)}
+              // Example listings (numeric ids, no poster type) get a grey pin and an "Example" label, so the map never
+              // presents them as real places.
+              icon={makeIcon((typeof l.id === "number" && l.posterType === undefined) || (office && l.commute && l.commute.miles > radiusMiles) ? "#9a9aa8" : cityColor, isHighlighted)}
               eventHandlers={{
                 click: () => onSelectListing && onSelectListing(isHighlighted ? null : l.id),
               }}
@@ -230,6 +232,9 @@ export default function ApartmentMap({ listings, cityColor, darkMode, cityId, on
             >
               <Popup>
                 <div style={{ fontFamily: "'DM Sans', sans-serif", minWidth: 170, padding: "2px 0" }}>
+                  {typeof l.id === "number" && l.posterType === undefined && (
+                    <div style={{ display: "inline-block", fontSize: 11, fontWeight: 700, color: "#666", background: "#eee", borderRadius: 100, padding: "1px 8px", marginBottom: 4 }}>Example</div>
+                  )}
                   <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4, lineHeight: 1.3 }}>{l.title}</div>
                   <div style={{ color: cityColor, fontWeight: 700, fontSize: 16 }}>
                     ${l.price}<span style={{ fontWeight: 400, fontSize: 12, color: "#888" }}>/mo</span>

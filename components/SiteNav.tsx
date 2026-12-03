@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { supabase, isSupabaseConfigured, checkSession } from "@/lib/supabase";
 import { myConversations } from "@/lib/conversations";
 import { ACCENT } from "@/lib/brand";
 
@@ -21,15 +21,17 @@ export default function SiteNav({ active }: { active?: string }) {
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
-    supabase.auth.getUser().then(async ({ data }) => {
-      if (!data.user) return;
-      setSignedIn(true);
+    checkSession().then(async ({ user, offline }) => {
+      if (!user) return;
+      setSignedIn(true); // offline but signed in on this device: still show Log out, not Log in
+      if (offline) return;
       try { setUnread((await myConversations()).filter((c) => c.unread).length); } catch {}
-    }).catch(() => undefined); // the nav still works signed out if the session can't be read
+    });
   }, []);
 
   const signOut = async () => {
-    try { localStorage.removeItem("internnest_user"); } catch {}
+    // A shared device shouldn't keep this person's profile copy or half-written listing.
+    try { localStorage.removeItem("internnest_user"); localStorage.removeItem("internnest_listing_draft"); } catch {}
     if (supabase) await supabase.auth.signOut();
     window.location.href = "/";
   };
@@ -47,7 +49,7 @@ export default function SiteNav({ active }: { active?: string }) {
         .site-nav-links { order: 2; display: flex; align-items: center; gap: 2px; margin-left: auto; white-space: nowrap; }
         .site-nav-links a { padding: 8px 11px !important; }
         .site-nav-auth { order: 3; display: flex; align-items: center; gap: 4px; flex-shrink: 0; white-space: nowrap; }
-        @container (max-width: 780px) {
+        @container (max-width: 900px) {
           .site-nav-auth { order: 2; margin-left: auto; }
           .site-nav-links { order: 3; width: 100%; margin-left: 0; overflow-x: auto; scrollbar-width: none; }
           .site-nav-links::-webkit-scrollbar { display: none; }

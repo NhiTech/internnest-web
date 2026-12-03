@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import SiteNav from "@/components/SiteNav";
-import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { supabase, isSupabaseConfigured, checkSession } from "@/lib/supabase";
 import {
   ConversationSummary, Message, getMessages, markConversationRead, myConversations, sendMessage,
 } from "@/lib/conversations";
@@ -28,15 +28,13 @@ export default function InboxPage() {
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) { setState("signed_out"); return; }
-    supabase.auth.getUser().then(async ({ data }) => {
-      if (!data.user) { setState("signed_out"); return; }
-      setMe(data.user.id);
+    checkSession().then(async ({ user, offline }) => {
+      if (!user) { setState("signed_out"); return; }
+      setMe(user.id);
+      // Offline: show the inbox with an error instead of looking signed out or "Loading…" forever.
+      if (offline) { setError("Couldn't reach InternNest. Check your connection and refresh."); setState("ready"); return; }
       await loadList();
       setOpenId(new URLSearchParams(window.location.search).get("c"));
-      setState("ready");
-    }).catch(() => {
-      // Offline or the service is unreachable: show the inbox with an error instead of "Loading…" forever.
-      setError("Couldn't reach InternNest. Check your connection and refresh.");
       setState("ready");
     });
   }, [loadList]);
