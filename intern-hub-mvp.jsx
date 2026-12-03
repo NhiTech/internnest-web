@@ -27,16 +27,17 @@ const DISCORD_INVITE = "https://discord.gg/PF74Mzh9A";
 // Variables are injected by the main component's <style> block and cascade through the DOM.
 
 
+// From customer-discovery interviews. No company names: the quotes are about the cities, not the employers.
 const QUOTES = [
-  { text: "Good public transit dropped me off right at the door of Microsoft — it let me actually live in the city.", company: "Microsoft Intern", city: "Seattle", color: "#00a4ef" },
-  { text: "The hardest part is finding a place. Once you find it, it's pretty much smooth sailing.", company: "Tesla Intern", city: "", color: "#cc0000" },
-  { text: "Moving around in Austin was much more complicated due to having to Uber everywhere.", company: "Tesla Intern", city: "Austin", color: "#cc0000" },
-  { text: "There's no clear manual for where to live in LA — people commute from many different areas depending on preferences and budget.", company: "Apple Intern", city: "Los Angeles", color: "#555" },
-  { text: "In LA, I feel like I have a life outside of Apple, which has made the internship more balanced and fulfilling.", company: "Apple Intern", city: "Los Angeles", color: "#555" },
-  { text: "Adjusting to a new city where I didn't have close friends initially required starting over socially.", company: "Apple Intern", city: "Los Angeles", color: "#555" },
-  { text: "The most stressful part was finding affordable housing in a good location. It took a while.", company: "BMW Intern", city: "New York", color: "#0066b1" },
-  { text: "I ended up in NYU summer housing — big room, pretty nice. Just be prepared: the whole process moves fast.", company: "BMW Intern", city: "New York", color: "#0066b1" },
-  { text: "Stressful part was finding where to stay in 2 months and finding a car — I had no car at the time.", company: "BMW Intern", city: "New York", color: "#0066b1" },
+  { text: "Good public transit dropped me off right at the door of my office — it let me actually live in the city.", company: "Summer intern", city: "Seattle", color: "#8a8a8a" },
+  { text: "The hardest part is finding a place. Once you find it, it's pretty much smooth sailing.", company: "Summer intern", city: "", color: "#8a8a8a" },
+  { text: "Moving around in Austin was much more complicated due to having to Uber everywhere.", company: "Summer intern", city: "Austin", color: "#8a8a8a" },
+  { text: "There's no clear manual for where to live in LA — people commute from many different areas depending on preferences and budget.", company: "Summer intern", city: "Los Angeles", color: "#8a8a8a" },
+  { text: "In LA, I feel like I have a life outside of work, which has made the internship more balanced and fulfilling.", company: "Summer intern", city: "Los Angeles", color: "#8a8a8a" },
+  { text: "Adjusting to a new city where I didn't have close friends initially required starting over socially.", company: "Summer intern", city: "Los Angeles", color: "#8a8a8a" },
+  { text: "The most stressful part was finding affordable housing in a good location. It took a while.", company: "Summer intern", city: "New York", color: "#8a8a8a" },
+  { text: "I ended up in NYU summer housing — big room, pretty nice. Just be prepared: the whole process moves fast.", company: "Summer intern", city: "New York", color: "#8a8a8a" },
+  { text: "Stressful part was finding where to stay in 2 months and finding a car — I had no car at the time.", company: "Summer intern", city: "New York", color: "#8a8a8a" },
 ];
 
 const TRANSIT_STOPS = {
