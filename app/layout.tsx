@@ -6,10 +6,10 @@ const DESC =
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://internnest-web.pages.dev"),
-  title: "InternNest — Your city. Your internship. Your people.",
+  title: { default: "InternNest — Your city. Your internship. Your people.", template: "%s · InternNest" },
   description: DESC,
   manifest: "/manifest.webmanifest",
-  icons: { icon: "/icon.svg", apple: "/icon.svg" },
+  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/icon-192.png", sizes: "192x192", type: "image/png" }], apple: "/apple-touch-icon.png" },
   appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "InternNest" },
   openGraph: {
     title: "InternNest — Your city. Your internship. Your people.",
@@ -17,9 +17,11 @@ export const metadata: Metadata = {
     url: "https://internnest-web.pages.dev",
     siteName: "InternNest",
     type: "website",
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "InternNest: verified housing and community for interns" }],
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
+    images: ["/og.png"],
     title: "InternNest",
     description: DESC,
   },

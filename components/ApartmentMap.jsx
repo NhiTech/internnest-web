@@ -1,7 +1,7 @@
 "use client";
 import "leaflet/dist/leaflet.css";
 import { useEffect, useState } from "react";
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Popup, Circle, useMap } from "react-leaflet";
 import L from "leaflet";
 
 function makeTransitIcon() {
@@ -78,6 +78,33 @@ function makeIcon(color, highlighted) {
   });
 }
 
+function officeIcon(color) {
+  return L.divIcon({
+    className: "",
+    html: `<div style="
+      width:30px;height:30px;border-radius:9px;background:${color};
+      display:flex;align-items:center;justify-content:center;font-size:16px;
+      border:2.5px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,0.45);
+    ">🏢</div>`,
+    iconSize: [30, 30],
+    iconAnchor: [15, 15],
+    popupAnchor: [0, -18],
+  });
+}
+
+const METERS_PER_MILE = 1609.34;
+
+// When an office is chosen, frame the commute radius around it.
+function FitOffice({ office, radiusMiles }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!office) return;
+    const r = (radiusMiles * METERS_PER_MILE) / 111320; // rough degrees, enough for framing
+    map.fitBounds([[office.lat - r, office.lng - r * 1.3], [office.lat + r, office.lng + r * 1.3]], { padding: [20, 20] });
+  }, [office, radiusMiles, map]);
+  return null;
+}
+
 function FitBounds({ listingKey, listings }) {
   const map = useMap();
   useEffect(() => {
@@ -92,10 +119,14 @@ function FitBounds({ listingKey, listings }) {
   return null;
 }
 
-export default function ApartmentMap({ listings, cityColor, darkMode, cityId, onSelectListing, highlightedListingId, searchPin, transitStops = [], cityCenter }) {
+/**
+ * The housing map: listings, an optional office with its commute radius, a search pin and transit stops.
+ * @param {Record<string, any>} props
+ */
+export default function ApartmentMap({ listings, cityColor, darkMode, cityId, onSelectListing, highlightedListingId, searchPin, transitStops = [], cityCenter, office = null, radiusMiles = 5 }) {
   const [showTransit, setShowTransit] = useState(false);
   const withCoords = listings.filter(l => l.lat && l.lng);
-  if (withCoords.length === 0 && !searchPin && !cityCenter) return null;
+  if (withCoords.length === 0 && !searchPin && !cityCenter && !office) return null;
 
   const center = withCoords.length > 0
     ? [
@@ -106,14 +137,15 @@ export default function ApartmentMap({ listings, cityColor, darkMode, cityId, on
     ? [searchPin.lat, searchPin.lng]
     : cityCenter;
 
-  const tileUrl = darkMode
-    ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-    : "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png";
+  // OpenStreetMap's standard tiles (free for light use with the credit below). CARTO's basemaps now need an API key.
+  // Dark mode darkens the same tiles with a CSS filter (see the .inn-dark-tiles rule below).
+  const tileUrl = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
   const listingKey = withCoords.map(l => l.id).join(",");
 
   return (
     <div style={{ borderRadius: 20, overflow: "hidden", border: "1px solid rgba(0,0,0,0.1)", position: "relative" }}>
+      <style>{`.inn-dark-tiles { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9); }`}</style>
       <button
         onClick={() => setShowTransit(v => !v)}
         style={{
@@ -143,17 +175,32 @@ export default function ApartmentMap({ listings, cityColor, darkMode, cityId, on
       >
         <TileLayer
           url={tileUrl}
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OSM</a> &copy; <a href="https://carto.com/attributions" target="_blank">CARTO</a>'
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors'
           maxZoom={19}
+          className={darkMode ? "inn-dark-tiles" : ""}
         />
-        <FitBounds listingKey={listingKey} listings={withCoords} />
+        {office ? <FitOffice office={office} radiusMiles={radiusMiles} /> : <FitBounds listingKey={listingKey} listings={withCoords} />}
+        {office && (
+          <>
+            <Circle center={[office.lat, office.lng]} radius={radiusMiles * METERS_PER_MILE}
+              pathOptions={{ color: cityColor, weight: 1.5, fillColor: cityColor, fillOpacity: 0.07 }} />
+            <Marker position={[office.lat, office.lng]} icon={officeIcon(cityColor)} zIndexOffset={3000}>
+              <Popup>
+                <div style={{ fontFamily: "'DM Sans', sans-serif", padding: "2px 0", minWidth: 140 }}>
+                  <div style={{ fontWeight: 700, fontSize: 13 }}>{office.label}</div>
+                  <div style={{ color: "#888", fontSize: 11, marginTop: 2 }}>Your office · {radiusMiles} mi radius</div>
+                </div>
+              </Popup>
+            </Marker>
+          </>
+        )}
         <FlyToListing listings={withCoords} highlightedListingId={highlightedListingId} />
         <FlyToPin searchPin={searchPin} />
         {searchPin && (
           <Marker position={[searchPin.lat, searchPin.lng]} icon={searchPinIcon()} zIndexOffset={2000}>
             <Popup>
               <div style={{ fontFamily: "'DM Sans', sans-serif", padding: "2px 0", minWidth: 140 }}>
-                <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 2 }}>📍 {searchPin.label}</div>
+                <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 2 }}>{searchPin.label}</div>
                 <div style={{ color: "#888", fontSize: 11 }}>Searched location</div>
               </div>
             </Popup>
@@ -163,7 +210,7 @@ export default function ApartmentMap({ listings, cityColor, darkMode, cityId, on
           <Marker key={s.name} position={[s.lat, s.lng]} icon={makeTransitIcon()} zIndexOffset={500}>
             <Popup>
               <div style={{ fontFamily: "'DM Sans', sans-serif", padding: "2px 0", minWidth: 130 }}>
-                <div style={{ fontWeight: 700, fontSize: 13 }}>🚇 {s.name}</div>
+                <div style={{ fontWeight: 700, fontSize: 13 }}>{s.name}</div>
                 <div style={{ color: "#888", fontSize: 11, marginTop: 2 }}>Transit stop</div>
               </div>
             </Popup>
@@ -175,7 +222,9 @@ export default function ApartmentMap({ listings, cityColor, darkMode, cityId, on
             <Marker
               key={l.id}
               position={[l.lat, l.lng]}
-              icon={makeIcon(cityColor, isHighlighted)}
+              // Example listings (numeric ids, no poster type) get a grey pin and an "Example" label, so the map never
+              // presents them as real places.
+              icon={makeIcon((typeof l.id === "number" && l.posterType === undefined) || (office && l.commute && l.commute.miles > radiusMiles) ? "#9a9aa8" : cityColor, isHighlighted)}
               eventHandlers={{
                 click: () => onSelectListing && onSelectListing(isHighlighted ? null : l.id),
               }}
@@ -183,12 +232,20 @@ export default function ApartmentMap({ listings, cityColor, darkMode, cityId, on
             >
               <Popup>
                 <div style={{ fontFamily: "'DM Sans', sans-serif", minWidth: 170, padding: "2px 0" }}>
+                  {typeof l.id === "number" && l.posterType === undefined && (
+                    <div style={{ display: "inline-block", fontSize: 11, fontWeight: 700, color: "#666", background: "#eee", borderRadius: 100, padding: "1px 8px", marginBottom: 4 }}>Example</div>
+                  )}
                   <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4, lineHeight: 1.3 }}>{l.title}</div>
                   <div style={{ color: cityColor, fontWeight: 700, fontSize: 16 }}>
                     ${l.price}<span style={{ fontWeight: 400, fontSize: 12, color: "#888" }}>/mo</span>
                   </div>
                   <div style={{ color: "#666", fontSize: 12, marginTop: 4 }}>{l.type} · {l.neighborhood ?? ""}</div>
-                  {l.link && (
+                  {office && l.commute && (
+                    <div style={{ color: "#444", fontSize: 12, marginTop: 4 }}>
+                      {l.commute.miles < 10 ? l.commute.miles.toFixed(1) : Math.round(l.commute.miles)} mi · ~{l.commute.transitMin} min transit
+                    </div>
+                  )}
+                  {l.link && /^https:\/\//i.test(l.link) && (
                     <a href={l.link} target="_blank" rel="noopener noreferrer"
                       style={{ display: "inline-block", marginTop: 8, fontSize: 12, color: cityColor, fontWeight: 600, textDecoration: "none" }}>
                       View listing ↗
