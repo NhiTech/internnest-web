@@ -12,6 +12,7 @@ import {
   FALLBACK_NEIGHBORHOODS as NEIGHBORHOODS,
 } from "./lib/fallback-data";
 import { getCities, getListings, getTransport, getInterestGroups } from "./lib/data";
+import { EXAMPLE_LISTINGS } from "./lib/example-listings";
 import { OFFICES, RADIUS_CHOICES_MILES } from "./lib/offices";
 import { estimateCommute, bestCommuteLabel, formatMiles, directionsUrl, geocode, milesBetween } from "./lib/geo";
 import { messageListingOwner, canMessageListing, QUICK_QUESTIONS } from "./lib/conversations";
@@ -363,9 +364,11 @@ const ListingCard = ({ listing, cityColor, index, isHighlighted, onSelect, isSav
           <span style={{ fontSize: 13, color: "var(--text)", fontFamily: "'DM Sans', sans-serif" }}>
             {listing.poster}
           </span>
-          <span style={{ fontSize: 12, color: "var(--text-subtle)", marginLeft: 6 }}>
-            @ {listing.posterCompany}
-          </span>
+          {listing.posterCompany && (
+            <span style={{ fontSize: 12, color: "var(--text-subtle)", marginLeft: 6 }}>
+              @ {listing.posterCompany}
+            </span>
+          )}
         </div>
         {isExample && (
           <span title="A sample to show how InternNest works. Real, verified listings are coming." style={{
@@ -743,10 +746,13 @@ export default function InternHub() {
     { id: "community", label: "Community", icon: "👥" },
   ];
 
-  const listings = [
+  const realListings = [
     ...(listingsData[selectedCity.id] || []),
     ...localListings.filter(l => l.cityId === selectedCity.id),
   ];
+  // Until a city has real listings, show a few clearly labeled examples so visitors can see how it works.
+  const showingExamples = realListings.length === 0;
+  const listings = showingExamples ? (EXAMPLE_LISTINGS[selectedCity.id] || []) : realListings;
   const neighborhoods = [...new Set(listings.map(l => l.neighborhood).filter(Boolean))];
   const searchMatchesAnyListing = !searchQuery || listings.some(l => l.title.toLowerCase().includes(searchQuery.toLowerCase()));
   const filteredListings = listings.filter((l) => {
@@ -897,7 +903,7 @@ export default function InternHub() {
             </span>
           </div>
           <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-            {[["Roommates", "/connect"], ["Inbox", "/inbox"], ["For landlords", "/pricing"]].map(([text, href]) => (
+            {[["Roommates", "/connect"], ["Inbox", "/inbox"], ["For landlords", "/pricing"], ["How it's built", "/built"]].map(([text, href]) => (
               <a key={href} href={href} style={{ padding: "8px 12px", fontSize: 14, fontWeight: 600, color: "var(--text-muted)", textDecoration: "none", fontFamily: "'DM Sans', sans-serif" }}>{text}</a>
             ))}
             <button
@@ -1116,7 +1122,7 @@ export default function InternHub() {
         }}>
           {[
             { label: "Avg Rent", value: `$${selectedCity.avgRent}/mo`, icon: "💰" },
-            { label: "Listings", value: filteredListings.length, icon: "🏠" },
+            { label: "Listings", value: showingExamples ? "Opening soon" : filteredListings.length, icon: "🏠" },
             { label: "Groups", value: (interestGroupsData[selectedCity.id] || []).length, icon: "👥" },
           ].map((stat) => (
             <div key={stat.label} style={{
@@ -1343,9 +1349,15 @@ export default function InternHub() {
                   const guideNames = new Set(
                     ((NEIGHBORHOODS[neighborhoodKey(selectedCity.id)] || {}).neighborhoods || []).map(n => n.name)
                   );
-                  return displayListings.length > 0 ? displayListings.map((l, i) => (
+                  const examplesNote = showingExamples && displayListings.length > 0 && (
+                    <div key="examples-note" role="note" style={{ padding: "18px 20px", borderRadius: 18, border: `1px solid ${selectedCity.color}40`, background: `${selectedCity.color}0d`, color: "var(--text)", fontSize: 14, lineHeight: 1.55 }}>
+                      <b>Preview:</b> real listings in {selectedCity.name} open soon. These examples show what a listing looks like; they aren&apos;t real places.
+                      <WaitlistForm cityId={selectedCity.id} cityName={selectedCity.name} color={selectedCity.color} />
+                    </div>
+                  );
+                  return displayListings.length > 0 ? [examplesNote, ...displayListings.map((l, i) => (
                     <ListingCard key={l.id} listing={l} cityColor={selectedCity.color} index={i} isHighlighted={l.id === highlightedListingId} onSelect={setHighlightedListingId} isSaved={savedListingIds.includes(l.id)} onToggleSave={toggleSaved} onNeighborhoodClick={l.neighborhood && guideNames.has(l.neighborhood) ? handleNeighborhoodClick : undefined} onContact={setContactFor} office={office} />
-                  )) : (
+                  ))] : (
                     <div style={{
                       textAlign: "center", padding: 60, color: "var(--text-muted)",
                       fontSize: 16, borderRadius: 20, border: "1px dashed var(--border)",
@@ -1601,6 +1613,7 @@ export default function InternHub() {
             <a href="/connect" style={{ color: "var(--text-subtle)", textDecoration: "none" }}>Roommates</a>
             <a href="/pricing" style={{ color: "var(--text-subtle)", textDecoration: "none" }}>For landlords</a>
             <a href="/list" style={{ color: "var(--text-subtle)", textDecoration: "none" }}>List your place</a>
+            <a href="/built" style={{ color: "var(--text-subtle)", textDecoration: "none" }}>How it's built</a>
             <a href="/terms" style={{ color: "var(--text-subtle)", textDecoration: "none" }}>Terms</a>
             <a href="/privacy" style={{ color: "var(--text-subtle)", textDecoration: "none" }}>Privacy</a>
             <span>© 2026 InternNest · Built for interns, by interns</span>
@@ -1624,7 +1637,7 @@ export default function InternHub() {
             ) : (
               <>
                 <div style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 22, marginBottom: 4 }}>Contact {contactFor.poster}</div>
-                <div style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 16 }}>About &ldquo;{contactFor.title}&rdquo; · {contactFor.posterCompany}</div>
+                <div style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 16 }}>About &ldquo;{contactFor.title}&rdquo;{contactFor.posterCompany ? ` · ${contactFor.posterCompany}` : ""}</div>
                 {canMessageListing(contactFor.id) && (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
                     {QUICK_QUESTIONS.slice(0, 4).map((q) => (

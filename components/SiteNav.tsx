@@ -11,6 +11,7 @@ const LINKS = [
   { href: "/inbox", label: "Inbox" },
   { href: "/profile", label: "Profile" },
   { href: "/pricing", label: "For landlords" },
+  { href: "/built", label: "How it's built" },
 ];
 
 /** The top bar on every page: logo, main sections, unread messages, and sign in or out. */
