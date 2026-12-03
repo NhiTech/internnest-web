@@ -8,7 +8,7 @@ Discord. Do them in order. Nothing here is automatic: the site keeps working on 
 Check first: `listings.id` must be a `uuid` (Table Editor → listings → id). If it's a number, stop and adjust the
 migrations before running them.
 
-Easiest: paste **`supabase/ALL_MIGRATIONS.sql`** (all six files below, in order) into the SQL Editor and run it once.
+Easiest: paste **`supabase/ALL_MIGRATIONS.sql`** (all nine files below, in order) into the SQL Editor and run it once.
 Or run these files, in this order, each once:
 
 1. `supabase/migrations/20261123_listing_verification.sql`: admins, verification levels, private proof documents.
@@ -21,6 +21,17 @@ Or run these files, in this order, each once:
    partners, referral rewards on approval.
 6. `supabase/migrations/20261128_notifications_subscriptions.sql`: message email preferences and landlord
    subscriptions.
+7. `supabase/migrations/20261129_listing_details.sql`: photos, descriptions, availability, saved listings.
+8. `supabase/migrations/20261130_prelaunch_security.sql`: re-review when a verified listing's photos, description,
+   link, tour or address change; https-only links; founding-partner pricing on publish; profiles hidden by default;
+   at most 5 listings waiting for review per person; row level security on the reference tables.
+9. `supabase/migrations/20261201_account_kind_on_confirm.sql`: student status only after the email is confirmed.
+
+Then check these settings (Authentication):
+- **Email confirmation is required**, and only **email one-time codes** are enabled (no passwords, no other providers).
+- The **email template** includes `{{ .Token }}`, so people get the 6-digit code the site asks for.
+- The `listings` table's own policies aren't in these files: confirm in Table Editor → listings → Policies that anyone
+  can read only `published` rows and only the owner can insert or update their own.
 
 Then make yourself an admin (your id is in Authentication → Users):
 
