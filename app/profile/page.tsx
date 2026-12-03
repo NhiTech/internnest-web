@@ -78,7 +78,11 @@ export default function ProfilePage() {
         });
       }
       setState("ready");
-    })();
+    })().catch(() => {
+      // Offline or unreachable: show the signed-out view with a note instead of "Loading…" forever.
+      setDiscordNote("Couldn't reach InternNest. Check your connection and refresh.");
+      setState("signed_out");
+    });
   }, []);
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => { setP((x) => ({ ...x, [k]: v })); setSaved(false); };
@@ -147,6 +151,7 @@ export default function ProfilePage() {
             <p style={{ color: "rgba(255,255,255,0.55)", marginTop: 8 }}>Sign up to find roommates and meet interns in your city.</p>
             <a href="/signup" style={{ ...button, display: "inline-block", marginTop: 18, textDecoration: "none" }}>Sign up →</a>
             <p style={{ marginTop: 12, fontSize: 13 }}><a href="/login" style={{ color: "rgba(255,255,255,0.6)" }}>Already have an account? Log in</a></p>
+            {discordNote.startsWith("Couldn't reach") && <p role="alert" style={{ color: WARNING, fontSize: 13, marginTop: 12 }}>{discordNote}</p>}
           </div>
         )}
 
@@ -336,7 +341,7 @@ function Chips<T extends string>({ value, onChange, options }: { value: T | null
 function InviteCard({ isLandlord }: { isLandlord: boolean }) {
   const [b, setB] = useState<Billing | null>(null);
   const [copied, setCopied] = useState(false);
-  useEffect(() => { myBilling().then(setB); }, []);
+  useEffect(() => { myBilling().then(setB).catch(() => undefined); }, []);
   if (!b) return null;
 
   const link = referralLink(b.referral_code);
@@ -384,7 +389,7 @@ function PlanPicker({ freeThrough }: { freeThrough: string }) {
   const [yearly, setYearly] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
-  useEffect(() => { mySubscription().then(setSub); }, []);
+  useEffect(() => { mySubscription().then(setSub).catch(() => undefined); }, []);
 
   if (sub && ["active", "trialing", "past_due"].includes(sub.status)) {
     const plan = PLANS.find((x) => x.id === sub.plan)?.name ?? sub.plan;

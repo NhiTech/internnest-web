@@ -25,7 +25,7 @@ export default function SiteNav({ active }: { active?: string }) {
       if (!data.user) return;
       setSignedIn(true);
       try { setUnread((await myConversations()).filter((c) => c.unread).length); } catch {}
-    });
+    }).catch(() => undefined); // the nav still works signed out if the session can't be read
   }, []);
 
   const signOut = async () => {

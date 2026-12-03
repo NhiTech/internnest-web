@@ -651,7 +651,7 @@ export default function InternHub() {
       if (!data.user) return;
       const { data: rows } = await supabase.from("group_members").select("group_id").eq("user_id", data.user.id);
       setJoinedGroupIds((rows || []).map(r => r.group_id));
-    });
+    }).catch(() => {}); // joined groups are optional: the page works without them
   }, []);
 
   const reloadGroups = async () => {

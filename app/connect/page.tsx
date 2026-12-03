@@ -34,7 +34,11 @@ export default function ConnectPage() {
       setMe(mine);
       if (mine?.city_id) setCityId(mine.city_id);
       setState("ready");
-    })();
+    })().catch(() => {
+      // Offline or unreachable: don't spin forever.
+      setError("Couldn't reach InternNest. Check your connection and refresh.");
+      setState("signed_out");
+    });
   }, []);
 
   useEffect(() => {
@@ -64,7 +68,7 @@ export default function ConnectPage() {
 
         {state === "loading" && <p style={{ marginTop: 24, color: "rgba(255,255,255,0.5)" }}>Loading…</p>}
         {state === "signed_out" && (
-          <Notice text="Sign up with your school email to meet other students." cta={["Sign up →", "/signup"]} />
+          <Notice text={error || "Sign up with your school email to meet other students."} cta={["Sign up →", "/signup"]} />
         )}
         {state === "not_verified" && (
           <Notice text="Only verified students can see other students. Sign up with your school (.edu) email to get verified." cta={["Back to housing", "/"]} />

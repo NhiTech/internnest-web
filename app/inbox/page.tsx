@@ -34,6 +34,10 @@ export default function InboxPage() {
       await loadList();
       setOpenId(new URLSearchParams(window.location.search).get("c"));
       setState("ready");
+    }).catch(() => {
+      // Offline or the service is unreachable: show the inbox with an error instead of "Loading…" forever.
+      setError("Couldn't reach InternNest. Check your connection and refresh.");
+      setState("ready");
     });
   }, [loadList]);
 
