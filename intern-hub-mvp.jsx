@@ -895,9 +895,10 @@ export default function InternHub() {
             </span>
           </div>
           <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-            {[["Roommates", "/connect"], ["Inbox", "/inbox"], ["For landlords", "/pricing"], ["How it's built", "/built"]].map(([text, href]) => (
+            {[["How it works", "/guide"], ["Roommates", "/connect"], ["Inbox", "/inbox"], ["For landlords", "/pricing"], ["How it's built", "/built"]].map(([text, href]) => (
               <a key={href} href={href} style={{ padding: "8px 12px", fontSize: 14, fontWeight: 600, color: "var(--text-muted)", textDecoration: "none", fontFamily: "'DM Sans', sans-serif" }}>{text}</a>
             ))}
+            <a href="/list" style={{ padding: "8px 14px", borderRadius: 100, border: `1px solid ${selectedCity.color}`, color: selectedCity.color, fontSize: 14, fontWeight: 700, textDecoration: "none", fontFamily: "'DM Sans', sans-serif" }}>List your place</a>
             <button
               onClick={() => setDarkMode(!darkMode)}
               title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
@@ -962,7 +963,7 @@ export default function InternHub() {
             letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 16,
             transition: "color 0.5s ease",
           }}>
-            Internship Housing &amp; Community
+            Furnished, month-to-month housing for interns, by the season
           </div>
           <h1 style={{
             fontFamily: "'Instrument Serif', Georgia, serif",
@@ -988,7 +989,7 @@ export default function InternHub() {
             fontSize: 17, color: "var(--text-muted)", marginTop: 20,
             maxWidth: 500, margin: "20px auto 0", lineHeight: 1.6,
           }}>
-            Verified short-term housing near your office, roommates who match your vibe, and a community of interns in your city.
+            Verified, furnished housing for a month or longer near your office, roommates who match your vibe, and a community of interns in your city.
           </p>
           <form onSubmit={searchFromHero} style={{ display: "flex", gap: 8, maxWidth: 560, margin: "28px auto 0", padding: 6, borderRadius: 100, background: "var(--surface)", border: "1px solid var(--border)" }}>
             <input

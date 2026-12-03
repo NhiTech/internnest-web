@@ -11,6 +11,7 @@ const LINKS = [
   { href: "/connect", label: "Roommates" },
   { href: "/inbox", label: "Inbox" },
   { href: "/profile", label: "Profile" },
+  { href: "/guide", label: "How it works" },
   { href: "/pricing", label: "For landlords" },
   { href: "/built", label: "How it's built" },
 ];
@@ -50,7 +51,13 @@ export default function SiteNav({ active }: { active?: string }) {
         .site-nav-links { order: 2; display: flex; align-items: center; gap: 2px; margin-left: auto; white-space: nowrap; }
         .site-nav-links a { padding: 8px 11px !important; }
         .site-nav-auth { order: 3; display: flex; align-items: center; gap: 4px; flex-shrink: 0; white-space: nowrap; }
-        @container (max-width: 900px) {
+        /* On a phone the button moves into the swipeable link row, so the top row fits. */
+        .site-nav-list-link { display: none; }
+        @container (max-width: 520px) {
+          .site-nav-list-btn { display: none; }
+          .site-nav-list-link { display: flex; color: ${ACCENT} !important; }
+        }
+        @container (max-width: 1000px) {
           .site-nav-auth { order: 2; margin-left: auto; }
           .site-nav-links { order: 3; width: 100%; margin-left: 0; overflow-x: auto; scrollbar-width: none; }
           .site-nav-links::-webkit-scrollbar { display: none; }
@@ -61,6 +68,7 @@ export default function SiteNav({ active }: { active?: string }) {
         <span style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: 22 }}>InternNest</span>
       </a>
       <div className="site-nav-links">
+        <a href="/list" className="site-nav-list-link" style={{ padding: "8px 14px", borderRadius: 100, textDecoration: "none", fontSize: 14, fontWeight: 700 }}>List your place</a>
         {LINKS.map((l) => (
         <a key={l.href} href={l.href} style={{
           padding: "8px 14px", borderRadius: 100, textDecoration: "none", fontSize: 14, fontWeight: 600,
@@ -76,6 +84,7 @@ export default function SiteNav({ active }: { active?: string }) {
       ))}
       </div>
       <div className="site-nav-auth">
+        <a href="/list" className="site-nav-list-btn" style={{ padding: "8px 14px", borderRadius: 100, border: `1px solid ${ACCENT}`, color: ACCENT, fontSize: 13, fontWeight: 700, textDecoration: "none", marginRight: 4 }}>List your place</a>
         {signedIn ? (
         <button onClick={signOut} style={{ marginLeft: 6, padding: "8px 14px", borderRadius: 100, border: "1px solid rgba(255,255,255,0.15)", background: "transparent", color: "rgba(255,255,255,0.7)", fontSize: 13, cursor: "pointer", fontFamily: "'DM Sans', sans-serif" }}>Log out</button>
       ) : (

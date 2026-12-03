@@ -113,6 +113,9 @@ export default function ListPage() {
     if (!attestOk) { setError("Please confirm the attestation(s) before posting."); return; }
     if (!f.startDate || !f.endDate) { setError("Available-from and until dates are required."); return; }
     if (f.endDate <= f.startDate) { setError("The \"until\" date must be after the \"from\" date."); return; }
+    // InternNest is for internship stays of a month or longer (see /guide).
+    const days = (Date.parse(f.endDate) - Date.parse(f.startDate)) / 86_400_000;
+    if (days < 30) { setError("Stays on InternNest are at least 30 days. Please choose dates a month or more apart."); return; }
     if (!(parseInt(f.price) > 0)) { setError("Please enter a monthly price above $0."); return; }
     if (posterType === "landlord" && (!f.landlordName || !f.landlordContact)) {
       setError("Landlords: please add your name and a contact email/phone.");
